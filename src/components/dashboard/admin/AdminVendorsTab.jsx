@@ -1,5 +1,9 @@
 import React from 'react';
 import Button from '../../ui/Button';
+import Skeleton from '../../ui/Skeleton';
+import EmptyState from '../../ui/EmptyState';
+import ErrorState from '../../ui/ErrorState';
+import useUIStore from '../../../stores/useUIStore';
 
 const renderBadge = (status) => {
   let classes = '';
@@ -17,7 +21,38 @@ const renderBadge = (status) => {
   );
 };
 
-const AdminVendorsTab = ({ vendors, editingVendor, setEditingVendor, onApprove, onSuspend, onSaveVendorInfo }) => (
+const AdminVendorsTab = ({ vendors, editingVendor, setEditingVendor, onApprove, onSuspend, onSaveVendorInfo, loading = false, error = null, onRetry }) => {
+  const showToast = useUIStore((s) => s.showToast);
+
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Partners & Vendors Management</h3>
+        <div className="flex flex-col gap-4">
+          <Skeleton variant="order-row" count={5} />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-200">
+        <ErrorState variant="server" title="Failed to load vendors" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
+
+  if (vendors.length === 0) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Partners & Vendors Management</h3>
+        <EmptyState icon="🏪" title="No vendors registered" />
+      </div>
+    );
+  }
+
+  return (
   <>
     <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
       <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Partners & Vendors Management</h3>
@@ -54,7 +89,7 @@ const AdminVendorsTab = ({ vendors, editingVendor, setEditingVendor, onApprove, 
                 <td className="py-4 text-right">
                   <div className="flex gap-2 justify-end">
                     {v.status === 'Pending Approval' && (
-                      <Button variant="primary" size="xs" className="!px-3 font-bold" onClick={() => onApprove(v.id)}>
+                      <Button variant="primary" size="xs" className="!px-3 font-bold" onClick={() => { onApprove(v.id); showToast('Vendor approved.', 'success'); }}>
                         Approve
                       </Button>
                     )}
@@ -63,17 +98,17 @@ const AdminVendorsTab = ({ vendors, editingVendor, setEditingVendor, onApprove, 
                         variant="ghost"
                         size="xs"
                         className="!px-3 !bg-error/5 hover:!bg-error/15 !text-error font-bold"
-                        onClick={() => onSuspend(v.id)}
+                        onClick={() => { onSuspend(v.id); showToast('Vendor suspended.', 'warning'); }}
                       >
                         Suspend
                       </Button>
                     )}
                     {v.status === 'Suspended' && (
-                      <Button variant="primary" size="xs" className="!px-3 font-bold" onClick={() => onApprove(v.id)}>
+                      <Button variant="primary" size="xs" className="!px-3 font-bold" onClick={() => { onApprove(v.id); showToast('Vendor re-activated.', 'success'); }}>
                         Re-activate
                       </Button>
                     )}
-                    <button onClick={() => setEditingVendor(v)} className="font-body text-xs text-primary font-bold hover:underline ml-2 cursor-pointer">
+                    <button onClick={() => { setEditingVendor(v); showToast('Opening vendor editor.', 'info'); }} className="font-body text-xs text-primary font-bold hover:underline ml-2 cursor-pointer">
                       Edit
                     </button>
                   </div>
@@ -126,6 +161,7 @@ const AdminVendorsTab = ({ vendors, editingVendor, setEditingVendor, onApprove, 
       </div>
     )}
   </>
-);
-
+  );
+};
+ 
 export default AdminVendorsTab;

@@ -2,15 +2,20 @@ import React from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Tag from '../ui/Tag';
-import { useCustomer, formatCurrency } from '../../context/CustomerContext';
+import useUIStore from '../../stores/useUIStore';
+import useCartStore from '../../stores/useCartStore';
+import { formatCurrency } from '../../utils/format';
 
-const WishlistTab = () => {
-  const {
-    wishlistItems,
-    handleMoveToCart: onMoveToCart,
-    handleToggleWishlist: onRemoveFromWishlist,
-    handleTabChange,
-  } = useCustomer();
+const WishlistTab = ({ onNavigate }) => {
+  const wishlistItems = useUIStore((s) => s.wishlistItems);
+  const toggleWishlist = useUIStore((s) => s.toggleWishlist);
+  const moveToCart = useCartStore((s) => s.moveToCart);
+  const showToast = useUIStore((s) => s.showToast);
+
+  const handleBrowse = () => {
+    if (onNavigate) onNavigate('browse');
+  };
+
   return (
     <div className="animate-in fade-in duration-300">
       <div className="mb-8 hidden md:block">
@@ -29,11 +34,11 @@ const WishlistTab = () => {
           <p className="font-body text-sm text-on-surface-variant mt-2 mb-8 leading-relaxed font-medium">
             Save fresh produce from the marketplace here to review their pricing, seasonality, and order them later.
           </p>
-          <Button 
-            variant="primary" 
-            size="md" 
+          <Button
+            variant="primary"
+            size="md"
             className="font-bold cursor-pointer"
-            onClick={() => handleTabChange('browse')}
+            onClick={handleBrowse}
           >
             Explore Marketplace
           </Button>
@@ -47,11 +52,9 @@ const WishlistTab = () => {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {wishlistItems.map((product) => (
               <div key={product.id} className="bg-white rounded-2xl overflow-hidden shadow-soft flex flex-col group hover:shadow-card transition-all outline-none focus-within:ring-2 focus-within:ring-secondary-container relative">
-                
-                {/* Remove Quick Trigger */}
-                <button 
+                <button
                   type="button"
-                  onClick={() => onRemoveFromWishlist(product)}
+                  onClick={() => toggleWishlist(product)}
                   className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 text-error hover:bg-white flex items-center justify-center shadow-md border border-outline-variant/10 z-10 transition-all active:scale-90 cursor-pointer"
                   aria-label={`Remove ${product.name} from wishlist`}
                 >
@@ -75,17 +78,24 @@ const WishlistTab = () => {
                   </span>
 
                   <div className="mt-auto flex flex-col gap-2">
-                    <Button 
-                      variant="accent" 
-                      size="sm" 
-                      className="w-full font-bold active:scale-95 transition-transform duration-100 cursor-pointer" 
-                      onClick={() => onMoveToCart(product)}
+                    <Button
+                      variant="accent"
+                      size="sm"
+                      className="w-full font-bold active:scale-95 transition-transform duration-100 cursor-pointer"
+                      onClick={async () => {
+                        try {
+                          await moveToCart(product);
+                          showToast(`${product.name} moved to cart.`, 'success');
+                        } catch (err) {
+                          showToast(err?.detail || `Failed to move ${product.name} to cart.`, 'error');
+                        }
+                      }}
                     >
                       Move to Cart
                     </Button>
-                    <button 
-                      type="button" 
-                      onClick={() => onRemoveFromWishlist(product)} 
+                    <button
+                      type="button"
+                      onClick={() => toggleWishlist(product)}
                       className="w-full py-2.5 rounded-xl border border-outline-variant/30 text-on-surface-variant font-body font-semibold text-xs hover:bg-error/5 hover:text-error hover:border-error/20 transition-all cursor-pointer text-center"
                     >
                       Remove

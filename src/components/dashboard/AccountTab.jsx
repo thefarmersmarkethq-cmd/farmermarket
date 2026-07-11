@@ -1,23 +1,57 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
-import { useCustomer, formatCurrency } from '../../context/CustomerContext';
+import Skeleton from '../ui/Skeleton';
+import ErrorState from '../ui/ErrorState';
+import useUIStore from '../../stores/useUIStore';
+import useWalletStore from '../../stores/useWalletStore';
+import { formatCurrency } from '../../utils/format';
 
 const AccountTab = () => {
-  const {
-    settingsTab,
-    setSettingsTab,
-    walletBalance,
-    handleTopUp,
-    walletTransactions,
-    showToast,
-  } = useCustomer();
+  const settingsTab = useUIStore((s) => s.settingsTab);
+  const setSettingsTab = useUIStore((s) => s.setSettingsTab);
+  const showToast = useUIStore((s) => s.showToast);
+  const loading = useUIStore((s) => s.loading);
+  const walletBalance = useWalletStore((s) => s.walletBalance);
+  const topUp = useWalletStore((s) => s.topUp);
+  const walletTransactions = useWalletStore((s) => s.walletTransactions);
+
+  const [topUpLoading, setTopUpLoading] = useState(null);
+  const [topUpError, setTopUpError] = useState(null);
+
   const subTabs = [
     { id: 'profile', label: 'Profile' },
     { id: 'notifications', label: 'Notifications' },
     { id: 'security', label: 'Security' },
     { id: 'payments', label: 'Payments' },
   ];
+
+  const handleTopUp = async (amount) => {
+    setTopUpLoading(amount);
+    setTopUpError(null);
+    try {
+      await topUp(amount);
+      showToast(`Successfully topped up ${formatCurrency(amount)}.`, 'success');
+    } catch (err) {
+      const msg = err.detail || 'Top-up failed. Please try again.';
+      showToast(msg, 'error');
+      setTopUpError(msg);
+    } finally {
+      setTopUpLoading(null);
+    }
+  };
+
+  if (topUpError) {
+    return (
+      <div className="animate-in fade-in duration-300">
+        <div className="mb-8 hidden md:block">
+          <h2 className="font-display font-bold text-2xl text-on-surface tracking-tight">Settings</h2>
+          <p className="font-body text-on-surface-variant mt-1 font-medium">Control your account preferences and secure your data.</p>
+        </div>
+        <ErrorState variant="server" title="Top-up failed" message={topUpError} onRetry={() => setTopUpError(null)} action={{ label: 'Try Again', onClick: () => { setTopUpError(null); showToast('Please try your top-up again.', 'info'); } }} />
+      </div>
+    );
+  }
 
   return (
     <div className="animate-in fade-in duration-300">
@@ -26,7 +60,6 @@ const AccountTab = () => {
         <p className="font-body text-on-surface-variant mt-1 font-medium">Control your account preferences and secure your data.</p>
       </div>
 
-      {/* Settings Sub-navigation */}
       <div className="flex gap-1 bg-surface-container-low p-1 rounded-2xl mb-8 w-full max-w-md overflow-x-auto no-scrollbar snap-x">
         {subTabs.map((tab) => (
           <button
@@ -34,8 +67,8 @@ const AccountTab = () => {
             type="button"
             onClick={() => setSettingsTab(tab.id)}
             className={`flex-1 px-4 py-2.5 rounded-xl font-body text-sm font-bold transition-all whitespace-nowrap snap-start min-h-[44px] cursor-pointer ${
-              settingsTab === tab.id 
-                ? 'bg-white text-primary shadow-level-1' 
+              settingsTab === tab.id
+                ? 'bg-white text-primary shadow-level-1'
                 : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
@@ -98,8 +131,7 @@ const AccountTab = () => {
                   </button>
                 </div>
               </section>
-              
-              {/* Fixed Phone Input */}
+
               <section className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
                 <h3 className="font-display font-bold text-lg text-on-surface tracking-tight mb-6">Contact Information</h3>
                 <div className="flex flex-col gap-1.5 max-w-sm">
@@ -163,7 +195,6 @@ const AccountTab = () => {
               <section className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
                 <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-2">Change Password</h3>
                 <p className="font-body text-sm text-on-surface-variant font-medium mb-8">Choose a strong password to protect your account.</p>
-                
                 <form className="flex flex-col gap-5 max-w-sm" onSubmit={(e) => e.preventDefault()}>
                   <div className="flex flex-col gap-1.5">
                     <label className="font-body font-bold text-sm text-on-surface px-1">Current Password</label>
@@ -207,8 +238,8 @@ const AccountTab = () => {
                 </div>
 
                 <div className="flex gap-3 flex-wrap relative z-10">
-                   <Button variant="primary" size="sm" className="font-bold !px-8" onClick={() => handleTopUp(5000)}>Top Up ₦5,000</Button>
-                   <Button variant="ghost" size="sm" className="font-bold !px-8" onClick={() => handleTopUp(10000)}>Top Up ₦10,000</Button>
+                   <Button variant="primary" size="sm" className="font-bold !px-8" disabled={topUpLoading !== null} onClick={() => handleTopUp(5000)}>{topUpLoading === 5000 ? 'Processing...' : 'Top Up ₦5,000'}</Button>
+                   <Button variant="ghost" size="sm" className="font-bold !px-8" disabled={topUpLoading !== null} onClick={() => handleTopUp(10000)}>{topUpLoading === 10000 ? 'Processing...' : 'Top Up ₦10,000'}</Button>
                    <Button variant="ghost" size="sm" className="font-bold !px-8" onClick={() => showToast('Enter custom amount flow coming soon.', 'success')}>Custom Amount</Button>
                 </div>
               </section>
@@ -274,7 +305,7 @@ const AccountTab = () => {
                       </div>
                       <div className="text-right">
                         <p className={`font-display font-bold ${tx.amount > 0 ? 'text-primary' : 'text-on-surface'}`}>
-                          {tx.amount > 0 ? '+' : ''}{formatCurrency(tx.amount)}
+                          {tx.amount > 0 ? '+' : ''}{formatCurrency(Math.abs(tx.amount))}
                         </p>
                       </div>
                     </div>
@@ -285,7 +316,6 @@ const AccountTab = () => {
           )}
         </div>
 
-        {/* Right: Membership Snapshot (Visible across all settings) */}
         <div className="flex flex-col gap-6">
           <section className="bg-primary text-white rounded-3xl p-8 shadow-level-2 relative overflow-hidden">
              <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-bl-full"></div>

@@ -2,26 +2,36 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import { setSession } from '../utils/session';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import useAuthStore from '../stores/useAuthStore';
 
 const AdminLogin = () => {
   useDocumentTitle('Admin Sign In');
   const navigate = useNavigate();
+  const loginAction = useAuthStore((s) => s.login);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     if (!email || !password) {
       setError('Please fill in all fields.');
       return;
     }
 
-    // R1: Write a signed session — raw JSON edits in DevTools cannot bypass this.
-    setSession({ role: 'admin', email });
-    navigate('/dashboard/admin');
+    setLoading(true);
+    setError('');
+
+    try {
+      await loginAction({ email, password }, 'admin');
+      navigate('/dashboard/admin');
+    } catch (err) {
+      setError(err.detail || 'Login failed. Please check your credentials.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -73,12 +83,8 @@ const AdminLogin = () => {
             <p className="text-error font-body text-xs font-bold text-center mt-1">{error}</p>
           )}
 
-          <div className="text-xs font-bold text-on-surface-variant bg-surface-container p-3 rounded-xl text-center leading-relaxed border border-outline-variant/30">
-            Operator Credentials: <span className="underline">admin@example.com</span> / <span className="underline">password</span>
-          </div>
-
-          <Button type="submit" variant="primary" size="lg" className="w-full mt-2 font-bold !bg-primary !text-white hover:!bg-primary/95">
-            Authenticate Operator
+          <Button type="submit" variant="primary" size="lg" className="w-full mt-4 font-bold !bg-primary !text-white hover:!bg-primary/95" disabled={loading}>
+            {loading ? 'Authenticating...' : 'Authenticate Operator'}
           </Button>
         </form>
 

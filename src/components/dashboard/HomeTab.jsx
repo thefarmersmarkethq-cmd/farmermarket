@@ -1,47 +1,81 @@
 import React from 'react';
 import Badge from '../ui/Badge';
-import { useCustomer, formatCurrency } from '../../context/CustomerContext';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import ErrorState from '../ui/ErrorState';
+import useProductStore from '../../stores/useProductStore';
+import useOrderStore from '../../stores/useOrderStore';
+import useWalletStore from '../../stores/useWalletStore';
+import useUIStore from '../../stores/useUIStore';
+import { formatCurrency } from '../../utils/format';
 
-const HomeTab = () => {
-  const {
-    orders,
-    walletBalance,
-    handleTabChange,
-    setSelectedOrderForTracking,
-    setSettingsTab,
-  } = useCustomer();
+const HomeTab = ({ onNavigate }) => {
+  const orders = useOrderStore((s) => s.orders);
+  const setSelectedOrderForTracking = useOrderStore((s) => s.setSelectedOrderForTracking);
+  const ordersError = useOrderStore((s) => s.ordersError);
+  const clearOrdersError = useOrderStore((s) => s.clearOrdersError);
+  const productsError = useProductStore((s) => s.error);
+  const clearProductsError = useProductStore((s) => s.clearProductsError);
+  const walletBalance = useWalletStore((s) => s.walletBalance);
+  const setSettingsTab = useUIStore((s) => s.setSettingsTab);
+  const fetchProducts = useProductStore((s) => s.fetchProducts);
+  const fetchCustomerOrders = useOrderStore((s) => s.fetchCustomerOrders);
+  const fetchWalletData = useWalletStore((s) => s.fetchWalletData);
+  const loading = useUIStore((s) => s.loading);
+
+  const error = productsError || ordersError;
+
+  if (error) {
+    return (
+      <ErrorState
+        variant="server"
+        message={error}
+        onRetry={() => {
+          if (productsError) { clearProductsError(); fetchProducts(); }
+          if (ordersError) { clearOrdersError(); fetchCustomerOrders(); }
+        }}
+      />
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-300">
+        <Skeleton variant="stats-grid" count={4} />
+        <div className="mt-12">
+          <Skeleton variant="order-row" count={3} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="animate-in fade-in duration-500 relative">
-      {/* Aesthetic Background Decorations */}
       <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] bg-secondary-container/5 rounded-full blur-[120px] pointer-events-none -z-10 animate-pulse"></div>
       <div className="absolute bottom-[20%] left-[-10%] w-[400px] h-[400px] bg-primary/5 rounded-full blur-[100px] pointer-events-none -z-10"></div>
 
       <div className="flex flex-col lg:flex-row gap-8 mb-10">
-        {/* Welcome & Seasonal Spotlight */}
         <div className="flex-1 min-w-0">
           <div className="relative rounded-[2.5rem] bg-primary overflow-hidden min-h-[220px] md:min-h-[260px] flex flex-col justify-end p-8 md:p-10 shadow-level-2 group">
-            {/* Background Image with Overlay */}
             <div className="absolute inset-0 z-0">
               <img src="/hero_farm.png" alt="Fresh farm harvest" className="w-full h-full object-cover grayscale brightness-[0.3] group-hover:scale-105 transition-transform duration-[4s]" />
               <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/40 to-transparent"></div>
             </div>
-            
             <div className="relative z-10">
               <Badge variant="green" className="!bg-secondary-container/20 !text-secondary-container border border-secondary-container/30 mb-4 !normal-case !tracking-normal font-bold">Seasonal Spotlight</Badge>
               <h2 className="font-display font-bold text-3xl md:text-4xl text-white tracking-tighter leading-tight">
                 Fresh <span className="text-secondary-container underline decoration-secondary-container/30 underline-offset-8">Sweet Corn</span><br/>is back in season!
               </h2>
               <p className="font-body text-white/60 mt-4 font-medium max-w-sm">Directly harvested from our partner farms in Benue. Limited stock available this week.</p>
-              <button onClick={() => handleTabChange('browse')} className="mt-8 flex items-center gap-2 text-secondary-container font-display font-bold text-sm hover:translate-x-1 transition-transform group/btn cursor-pointer">
+              <button onClick={() => onNavigate && onNavigate('browse')} className="mt-8 flex items-center gap-2 text-secondary-container font-display font-bold text-sm hover:translate-x-1 transition-transform group/btn cursor-pointer">
                  Shop the Harvest
                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
               </button>
             </div>
           </div>
         </div>
-        
-        {/* Wallet Balance Hero Card */}
-        <div className="bg-primary rounded-[2.5rem] p-8 flex flex-col justify-between shadow-level-2 border-b-8 border-secondary-container w-full lg:w-[340px] group relative overflow-hidden active:scale-[0.98] transition-all cursor-pointer" onClick={() => { setSettingsTab('payments'); handleTabChange('account'); }}>
+
+        <div className="bg-primary rounded-[2.5rem] p-8 flex flex-col justify-between shadow-level-2 border-b-8 border-secondary-container w-full lg:w-[340px] group relative overflow-hidden active:scale-[0.98] transition-all cursor-pointer" onClick={() => { setSettingsTab('payments'); if (onNavigate) onNavigate('account'); }}>
           <div className="absolute top-0 right-0 w-40 h-40 bg-white/5 rounded-bl-full group-hover:scale-110 transition-transform duration-700"></div>
           <div className="relative z-10">
             <div className="flex items-center justify-between">
@@ -89,12 +123,12 @@ const HomeTab = () => {
 
       <div className="flex justify-between items-center mb-6 mt-12">
         <h3 className="font-display font-bold text-xl text-on-surface tracking-tight">Recent Activity</h3>
-        <button onClick={() => handleTabChange('orders')} className="font-body text-sm text-primary font-bold hover:underline py-2 px-4 rounded-full hover:bg-primary/5 transition-all cursor-pointer">View All Activity</button>
+        <button onClick={() => onNavigate && onNavigate('orders')} className="font-body text-sm text-primary font-bold hover:underline py-2 px-4 rounded-full hover:bg-primary/5 transition-all cursor-pointer">View All Activity</button>
       </div>
 
       <div className="flex flex-col gap-4">
         {orders.slice(0, 3).map((order) => (
-          <div key={order.id} className="bg-white/80 backdrop-blur-sm rounded-[2rem] p-5 shadow-level-1 flex flex-col md:flex-row md:items-center gap-5 cursor-pointer transition-all hover:shadow-level-2 hover:-translate-y-0.5 border border-white group" onClick={() => { setSelectedOrderForTracking(order); handleTabChange('orders'); }}>
+          <div key={order.id} className="bg-white/80 backdrop-blur-sm rounded-[2rem] p-5 shadow-level-1 flex flex-col md:flex-row md:items-center gap-5 cursor-pointer transition-all hover:shadow-level-2 hover:-translate-y-0.5 border border-white group" onClick={() => { setSelectedOrderForTracking(order); if (onNavigate) onNavigate('orders'); }}>
             <div className="flex items-center gap-5 w-full md:flex-1 min-w-0">
               <div className="w-16 h-16 rounded-2xl bg-surface-container flex-shrink-0 flex items-center justify-center overflow-hidden border border-outline-variant shadow-inner relative">
                 <img src="/product_rice.png" alt="Product thumbnail" className="w-full h-full object-cover group-hover:scale-110 transition-transform" loading="lazy" />

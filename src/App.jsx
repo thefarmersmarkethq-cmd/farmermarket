@@ -1,5 +1,5 @@
 import React, { useEffect, useState, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
@@ -10,13 +10,13 @@ import Delivery from './sections/Delivery';
 import Testimonials from './sections/Testimonials.jsx';
 import CTA from './sections/CTA';
 
-// Import UI elements for loaders and online/offline checks
+// Import UI elements for loaders
 import LoadingScreen from './components/ui/LoadingScreen';
-import ToastNotification from './components/dashboard/ToastNotification';
+import ToastPortal from './components/ui/ToastPortal';
 
-// R1: Use the secure session utility instead of raw localStorage reads.
-// Manually editing the JSON in DevTools will fail the signature check.
-import { getSession } from './utils/session';
+import useUIStore from './stores/useUIStore';
+import useAuthStore from './stores/useAuthStore';
+import { processQueue } from './utils/offlineQueue';
 
 // Lazy load secondary routes & pages to split chunks
 const CustomerDashboard = React.lazy(() => import('./pages/CustomerDashboard'));
@@ -35,11 +35,6 @@ const Contact = React.lazy(() => import('./pages/Contact'));
 const TermsOfService = React.lazy(() => import('./pages/TermsOfService'));
 const PrivacyPolicy = React.lazy(() => import('./pages/PrivacyPolicy'));
 
-// Lazy load named CustomerProvider
-const CustomerProviderLazy = React.lazy(() =>
-  import('./context/CustomerContext').then((module) => ({ default: module.CustomerProvider }))
-);
-
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -48,24 +43,30 @@ function ScrollToTop() {
   return null;
 }
 
-const AdminRoute = ({ children }) => {
-  const session = getSession();
-  if (!session.isAuthenticated) return <Navigate to="/admin-login" />;
-  if (session.role !== 'admin') return <Unauthorised />;
-  return children;
-};
+/**
+ * AuthGuard — Server-validated route guard
+ *
+ * Unlike the previous guards that only checked localStorage (client-side FNV hash),
+ * this guard calls GET /auth/me on mount to validate the session against the backend.
+ *
+ * While validation is in progress, shows a loading spinner.
+ * On 401/validation failure, redirects to the appropriate login page.
+ */
+const AuthGuard = ({ children, requiredRole, loginPath }) => {
+  const { isAuthenticated, role, isAuthLoading } = useAuthStore();
 
-const VendorRoute = ({ children }) => {
-  const session = getSession();
-  if (!session.isAuthenticated) return <Navigate to="/vendor-login" />;
-  if (session.role !== 'vendor') return <Unauthorised />;
-  return children;
-};
+  if (isAuthLoading) {
+    return <LoadingScreen />;
+  }
 
-const CustomerRoute = ({ children }) => {
-  const session = getSession();
-  if (!session.isAuthenticated) return <Navigate to="/login" />;
-  if (session.role !== 'customer') return <Unauthorised />;
+  if (!isAuthenticated) {
+    return <Navigate to={loginPath} replace />;
+  }
+
+  if (requiredRole && role !== requiredRole) {
+    return <Unauthorised />;
+  }
+
   return children;
 };
 
@@ -84,15 +85,42 @@ const LandingPage = () => (
   </>
 );
 
-function App() {
-  const [toast, setToast] = useState(null);
+/** Listen for auth:expired events and redirect to login */
+function AuthExpiredHandler() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  useEffect(() => {
+    const handler = () => {
+      const path = location.pathname;
+      if (path.includes('/dashboard/vendor')) navigate('/vendor-login', { replace: true });
+      else if (path.includes('/dashboard/admin')) navigate('/admin-login', { replace: true });
+      else navigate('/login', { replace: true });
+    };
+    window.addEventListener('auth:expired', handler);
+    return () => window.removeEventListener('auth:expired', handler);
+  }, [navigate, location.pathname]);
+  return null;
+}
 
+function App() {
+  const showToast = useUIStore((s) => s.showToast);
+  const checkAuth = useAuthStore((s) => s.checkAuth);
+  const [authReady, setAuthReady] = useState(false);
+
+  // On mount: validate session server-side via GET /auth/me
+  useEffect(() => {
+    checkAuth().finally(() => setAuthReady(true));
+  }, [checkAuth]);
+
+  // Online/offline detection toasts
   useEffect(() => {
     const handleOnline = () => {
-      setToast({ message: 'Your internet connection was restored.', variant: 'success' });
+      showToast('Your internet connection was restored.', 'success');
+      // Replay any API calls queued while offline
+      processQueue();
     };
     const handleOffline = () => {
-      setToast({ message: 'You are currently offline. Checkouts and updates may fail.', variant: 'warning' });
+      showToast('You are currently offline. Checkouts and updates may fail.', 'warning');
     };
 
     window.addEventListener('online', handleOnline);
@@ -102,11 +130,17 @@ function App() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, []);
+  }, [showToast]);
+
+  // Don't render routes until auth check is complete
+  if (!authReady) {
+    return <LoadingScreen />;
+  }
 
   return (
     <Router>
       <ScrollToTop />
+      <AuthExpiredHandler />
       <Suspense fallback={<LoadingScreen />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
@@ -159,27 +193,25 @@ function App() {
           <Route
             path="/dashboard/customer/*"
             element={
-              <CustomerRoute>
-                <CustomerProviderLazy>
-                  <CustomerDashboard />
-                </CustomerProviderLazy>
-              </CustomerRoute>
+              <AuthGuard requiredRole="customer" loginPath="/login">
+                <CustomerDashboard />
+              </AuthGuard>
             }
           />
           <Route
             path="/dashboard/vendor/*"
             element={
-              <VendorRoute>
+              <AuthGuard requiredRole="vendor" loginPath="/vendor-login">
                 <VendorDashboard />
-              </VendorRoute>
+              </AuthGuard>
             }
           />
           <Route
             path="/dashboard/admin/*"
             element={
-              <AdminRoute>
+              <AuthGuard requiredRole="admin" loginPath="/admin-login">
                 <AdminDashboard />
-              </AdminRoute>
+              </AuthGuard>
             }
           />
           <Route path="/unauthorised" element={<Unauthorised />} />
@@ -187,13 +219,8 @@ function App() {
         </Routes>
       </Suspense>
 
-      {toast && (
-        <ToastNotification
-          message={toast.message}
-          variant={toast.variant}
-          onClose={() => setToast(null)}
-        />
-      )}
+      {/* Single Toast Portal for the entire app */}
+      <ToastPortal />
     </Router>
   );
 }

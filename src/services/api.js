@@ -1,0 +1,544 @@
+/**
+ * api.js — Centralised API service layer for Farmers Market
+ *
+ * Provides a thin wrapper around the native fetch API with:
+ *  - Base URL from VITE_API_URL environment variable
+ *  - Automatic Bearer token injection via session utility
+ *  - Exponential backoff retry on transient failures
+ *  - Response shape validation guards
+ *  - 401 response interception (redirect to login)
+ *  - Grouped methods for all backend endpoints
+ *
+ * Usage:
+ *   import api from '../services/api';
+ *   const products = await api.products.list();
+ *   const loginRes  = await api.auth.login(email, password);
+ */
+
+import { getSession, clearSession } from '../utils/session';
+import { enqueue } from '../utils/offlineQueue';
+
+// ---------------------------------------------------------------------------
+// Configuration
+// ---------------------------------------------------------------------------
+
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+/** Default retry policy */
+const RETRY_CONFIG = {
+  maxRetries: 3,
+  baseDelayMs: 1000,
+  /** HTTP status codes that warrant a retry */
+  retryableStatuses: [0, 408, 429, 500, 502, 503, 504],
+};
+
+// ---------------------------------------------------------------------------
+// Retry helper
+// ---------------------------------------------------------------------------
+
+/**
+ * Sleep for `ms` milliseconds.
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Determine whether a response should be retried.
+ * @param {{ status: number }} error-like object
+ * @returns {boolean}
+ */
+const isRetryable = (err) => {
+  if (!err || typeof err !== 'object') return false;
+  return RETRY_CONFIG.retryableStatuses.includes(err.status);
+};
+
+// ---------------------------------------------------------------------------
+// Response shape validation
+// ---------------------------------------------------------------------------
+
+/**
+ * Validate that the API response has the expected shape.
+ * Logs a warning if the shape is unexpected (non-fatal in dev/demo).
+ *
+ * @param {any} data     - parsed JSON body
+ * @param {string} label - human-readable endpoint label for logging
+ * @param {'array'|'object'|'nullable-object'} [expectedShape]
+ */
+function validateResponseShape(data, label, expectedShape) {
+  if (!expectedShape) return;
+
+  let isValid = true;
+  if (expectedShape === 'array') {
+    isValid = Array.isArray(data);
+  } else if (expectedShape === 'object') {
+    isValid = data !== null && typeof data === 'object' && !Array.isArray(data);
+  } else if (expectedShape === 'nullable-object') {
+    isValid = data === null || (typeof data === 'object' && !Array.isArray(data));
+  }
+
+  if (!isValid) {
+    console.warn(
+      `[api] Response shape mismatch for "${label}": expected ${expectedShape}, got ${typeof data}`,
+      data
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Generic request helper with retry & validation
+// ---------------------------------------------------------------------------
+
+/**
+ * Internal request helper.
+ * Automatically attaches the Bearer token, handles 401 responses,
+ * retries on transient failures with exponential backoff, and
+ * validates the response shape.
+ *
+ * @param {string} path     - URL path (e.g. "/auth/login")
+ * @param {object} [options] - fetch options (method, body, headers, etc.)
+ * @param {object} [retryOpts] - retry overrides
+ * @returns {Promise<any>}   - Parsed JSON response
+ */
+async function request(path, options = {}, retryOpts = {}) {
+  const {
+    maxRetries = RETRY_CONFIG.maxRetries,
+    baseDelayMs = RETRY_CONFIG.baseDelayMs,
+  } = retryOpts;
+
+  const session = getSession();
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {}),
+  };
+
+  // Attach Bearer token if session exists
+  if (session.isAuthenticated && session.token) {
+    headers['Authorization'] = `Bearer ${session.token}`;
+  }
+
+  // Build the full URL; handle query params in `options.params`
+  let url = `${BASE_URL}${path}`;
+  if (options.params) {
+    const qs = new URLSearchParams();
+    Object.entries(options.params).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && val !== '') {
+        qs.append(key, String(val));
+      }
+    });
+    const qStr = qs.toString();
+    if (qStr) url += `?${qStr}`;
+  }
+
+  const fetchOptions = {
+    method: options.method || 'GET',
+    headers,
+  };
+
+  if (options.body) {
+    fetchOptions.body = JSON.stringify(options.body);
+  }
+
+  // Special case: FormData (for file uploads) — do not set Content-Type
+  if (options.formData) {
+    delete headers['Content-Type'];
+    fetchOptions.body = options.formData;
+  }
+
+  /** Track the last error for the final throw */
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      let response;
+      try {
+        response = await fetch(url, fetchOptions);
+      } catch (err) {
+        // Network error (offline, DNS failure, etc.)
+        const networkErr = { status: 0, detail: `Network error: ${err.message}` };
+        if (attempt < maxRetries && isRetryable(networkErr)) {
+          lastError = networkErr;
+          const delay = baseDelayMs * Math.pow(2, attempt) + Math.random() * 500;
+          console.warn(`[api] Retry ${attempt + 1}/${maxRetries} for ${path} after ${Math.round(delay)}ms`);
+          await sleep(delay);
+          continue;
+        }
+        // Queue for replay when online
+        enqueue({ method: options.method || 'GET', url: path, body: options.body });
+        throw networkErr;
+      }
+
+      // Handle 401 — session expired / invalid token (never retry)
+      if (response.status === 401) {
+        clearSession();
+        window.dispatchEvent(new CustomEvent('auth:expired'));
+        throw { status: 401, detail: 'Session expired. Please log in again.' };
+      }
+
+      // Parse JSON body
+      let data;
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        data = await response.json();
+      } else {
+        const text = await response.text();
+        data = { detail: text };
+      }
+
+      if (!response.ok) {
+        const error = {
+          status: response.status,
+          detail: data?.detail || data?.message || `Request failed with status ${response.status}`,
+          data,
+        };
+
+        // Retry if this status is retryable
+        if (attempt < maxRetries && isRetryable(error)) {
+          lastError = error;
+          const delay = baseDelayMs * Math.pow(2, attempt) + Math.random() * 500;
+          console.warn(`[api] Retry ${attempt + 1}/${maxRetries} for ${path} after ${Math.round(delay)}ms (status ${response.status})`);
+          await sleep(delay);
+          continue;
+        }
+
+        throw error;
+      }
+
+      // Optional: validate response shape
+      if (options.expectedShape) {
+        validateResponseShape(data, path, options.expectedShape);
+      }
+
+      return data;
+    } catch (err) {
+      // If this was a non-retryable error (like 401), re-throw immediately
+      if (!isRetryable(err)) throw err;
+      // Otherwise, save and retry (or throw if we exhausted attempts)
+      lastError = err;
+      if (attempt < maxRetries) {
+        const delay = baseDelayMs * Math.pow(2, attempt) + Math.random() * 500;
+        console.warn(`[api] Retry ${attempt + 1}/${maxRetries} for ${path} after ${Math.round(delay)}ms`);
+        await sleep(delay);
+      }
+    }
+  }
+
+  // All retries exhausted
+  throw lastError || { status: 0, detail: 'Request failed after multiple retries.' };
+}
+
+// ---------------------------------------------------------------------------
+// Upload helper (multipart FormData)
+// ---------------------------------------------------------------------------
+
+/**
+ * Upload a file to the server.
+ *
+ * @param {string} path - e.g. "/uploads/image"
+ * @param {FormData} formData
+ * @returns {Promise<any>}
+ */
+async function upload(path, formData) {
+  const session = getSession();
+  const headers = {};
+
+  if (session.isAuthenticated && session.token) {
+    headers['Authorization'] = `Bearer ${session.token}`;
+  }
+
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+
+  if (response.status === 401) {
+    clearSession();
+    window.dispatchEvent(new CustomEvent('auth:expired'));
+    throw { status: 401, detail: 'Session expired.' };
+  }
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw { status: response.status, detail: data?.detail || 'Upload failed', data };
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// API method groups
+// ---------------------------------------------------------------------------
+
+const api = {
+  // ─────────────── Auth ───────────────
+  auth: {
+    /**
+     * Register a new user.
+     * @param {{ email: string, password: string, full_name: string, role: string, phone?: string }} payload
+     */
+    register: (payload) => request('/auth/register', { method: 'POST', body: payload }),
+
+    /**
+     * Log in with email and password.
+     * @param {{ email: string, password: string }} credentials
+     */
+    login: (credentials) => request('/auth/login', { method: 'POST', body: credentials }),
+
+    /** Get the currently authenticated user's profile. */
+    me: () => request('/auth/me'),
+
+    /** Log out (invalidate session on server). */
+    logout: () => request('/auth/logout', { method: 'POST' }),
+
+    /**
+     * Send a 4-digit OTP code to the user's email.
+     * @param {{ email: string }} payload
+     */
+    sendOtp: (payload) => request('/auth/send-otp', { method: 'POST', body: payload }),
+
+    /**
+     * Verify a 4-digit OTP code.
+     * @param {{ email: string, otp_code: string }} payload
+     */
+    verifyOtp: (payload) => request('/auth/verify-otp', { method: 'POST', body: payload }),
+  },
+
+  // ─────────────── Products ───────────────
+  products: {
+    /**
+     * List all approved products (public).
+     * @param {{ category?: string, search?: string, min_price?: number, max_price?: number, in_stock?: boolean }} [filters]
+     */
+    list: (filters = {}) => request('/products/', { params: filters }),
+
+    /** Get a single product by ID. */
+    get: (id) => request(`/products/${id}`),
+
+    /**
+     * Create a new product listing (vendor/admin).
+     * @param {{ name: string, category: string, price: number, stock: number, origin: string, description?: string, image_url?: string }} product
+     */
+    create: (product) => request('/products/', { method: 'POST', body: product }),
+
+    /**
+     * Update a product (vendor owns it / admin).
+     * @param {string} id
+     * @param {{ name?: string, category?: string, price?: number, stock?: number, origin?: string, description?: string, image_url?: string }} updates
+     */
+    update: (id, updates) => request(`/products/${id}`, { method: 'PATCH', body: updates }),
+
+    /** Delete a product. */
+    delete: (id) => request(`/products/${id}`, { method: 'DELETE' }),
+
+    /**
+     * Update product image URL.
+     * @param {string} id
+     * @param {string} imageUrl - public URL from POST /uploads/image
+     */
+    updateImage: (id, imageUrl) =>
+      request(`/products/${id}/image`, { method: 'PATCH', body: { image_url: imageUrl } }),
+
+    /**
+     * Update product status (admin only).
+     * @param {string} id
+     * @param {string} status - "Approved" | "Pending Approval" | "Rejected"
+     * @param {string} [reason]
+     */
+    updateStatus: (id, status, reason) =>
+      request(`/products/${id}/status`, { method: 'PATCH', body: { status, reason } }),
+  },
+
+  // ─────────────── Orders ───────────────
+  orders: {
+    /** List orders (role-filtered automatically). */
+    list: () => request('/orders/'),
+
+    /** Get a single order by ID. */
+    get: (id) => request(`/orders/${id}`),
+
+    /**
+     * Place a new order (customer only).
+     * @param {{ items: Array<{product_id: string, quantity: number, unit_price: number}>, delivery_address: string, delivery_type?: string, notes?: string }} order
+     */
+    place: (order) => request('/orders/', { method: 'POST', body: order }),
+
+    /**
+     * Update order status (vendor/admin).
+     * @param {string} id
+     * @param {string} status - "Processing" | "In Transit" | "Delivered" | "Cancelled"
+     * @param {string} [note]
+     */
+    updateStatus: (id, status, note) =>
+      request(`/orders/${id}/status`, { method: 'PATCH', body: { status, note } }),
+  },
+
+  // ─────────────── Vendors ───────────────
+  vendors: {
+    /** List all vendors (admin only). */
+    list: () => request('/vendors/'),
+
+    /** Get a vendor's public profile and approved products. */
+    get: (id) => request(`/vendors/${id}`),
+
+    /** Get the authenticated vendor's own profile. */
+    getMyProfile: () => request('/vendors/me/profile'),
+
+    /**
+     * Update authenticated vendor's profile.
+     * @param {{ full_name?: string, display_name?: string, bio?: string, farm_name?: string, location?: string, fulfillment_hub?: string, order_cutoff?: string, bank_name?: string, account_number?: string, account_name?: string, phone?: string }} profile
+     */
+    updateMyProfile: (profile) =>
+      request('/vendors/me/profile', { method: 'PATCH', body: profile }),
+
+    /**
+     * Update vendor profile fields (admin only).
+     * @param {string} id
+     * @param {{ full_name?: string, display_name?: string, bio?: string, farm_name?: string, location?: string, email?: string, phone?: string, rating?: number, status?: string }} updates
+     */
+    update: (id, updates) =>
+      request(`/vendors/${id}`, { method: 'PATCH', body: updates }),
+
+    /**
+     * Update vendor status (admin only).
+     * @param {string} id
+     * @param {string} status - "Active" | "Suspended" | "Pending Approval"
+     * @param {string} [reason]
+     */
+    updateStatus: (id, status, reason) =>
+      request(`/vendors/${id}/status`, { method: 'PATCH', body: { status, reason } }),
+  },
+
+  // ─────────────── Admin ───────────────
+  admin: {
+    getConfig: () => request('/admin/config'),
+
+    saveConfig: (config) =>
+      request('/admin/config', { method: 'PATCH', body: config }),
+
+    listCategories: () => request('/admin/categories'),
+
+    addCategory: (name) =>
+      request('/admin/categories', { method: 'POST', body: { name } }),
+
+    removeCategory: (name) =>
+      request('/admin/categories', { method: 'DELETE', body: { name } }),
+  },
+
+  // ─────────────── Wallet ───────────────
+  wallet: {
+    /** Get the authenticated user's wallet balance. */
+    getBalance: () => request('/wallet/balance'),
+
+    /**
+     * Top up the wallet.
+     * @param {number} amountKobo - amount in kobo (e.g. 500000 = ₦5,000)
+     * @param {string} reference - payment gateway reference
+     */
+    topup: (amountKobo, reference) =>
+      request('/wallet/topup', { method: 'POST', body: { amount_kobo: amountKobo, reference } }),
+
+    /** Get wallet transaction history. */
+    getHistory: () => request('/wallet/history'),
+
+    /**
+     * Request a payout to the vendor's bank account.
+     * @param {{ amount_kobo: number }} payload
+     */
+    requestPayout: (payload) =>
+      request('/wallet/payout', { method: 'POST', body: payload }),
+
+    /**
+     * Initialize a Paystack transaction for top-up.
+     * @param {number} amountKobo
+     */
+    initPaystack: (amountKobo) =>
+      request('/wallet/paystack/init', { method: 'POST', body: { amount_kobo: amountKobo } }),
+
+    /**
+     * Verify a Paystack transaction and credit wallet.
+     * @param {{ amount_kobo: number, reference: string }} payload
+     */
+    verifyPaystack: (payload) =>
+      request('/wallet/paystack/verify', { method: 'POST', body: payload }),
+  },
+
+  // ─────────────── Analytics (admin) ───────────────
+  analytics: {
+    /** Get platform KPI summary (admin only). */
+    getKPI: () => request('/analytics/'),
+
+    /**
+     * Get revenue breakdown.
+     * @param {string} [period] - "daily" | "weekly" | "monthly"
+     */
+    getRevenue: (period = 'monthly') => request('/analytics/revenue', { params: { period } }),
+
+    /** Get vendor performance ranking (admin only). */
+    getVendorPerformance: () => request('/analytics/vendors'),
+  },
+
+  // ─────────────── Uploads ───────────────
+  uploads: {
+    /**
+     * Upload a product image.
+     * @param {File} file - JPEG, PNG, or WebP image (max 5 MB)
+     * @returns {Promise<{ url: string, path: string }>}
+     */
+    productImage: (file) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return upload('/uploads/image', formData);
+    },
+
+    /**
+     * Delete an uploaded image by its public URL.
+     * @param {string} url
+     */
+    deleteImage: (url) => request(`/uploads/image?url=${encodeURIComponent(url)}`, { method: 'DELETE' }),
+  },
+
+  // ─────────────── Disputes ───────────────
+  disputes: {
+    /**
+     * Open a dispute for an order.
+     * @param {{ order_id: string, reason: string }} payload
+     */
+    create: (payload) => request('/disputes/', { method: 'POST', body: payload }),
+
+    /** List disputes (role-filtered). */
+    list: () => request('/disputes/'),
+
+    /** Get a single dispute with notes and evidence. */
+    get: (id) => request(`/disputes/${id}`),
+
+    /**
+     * Add a note to a dispute.
+     * @param {string} disputeId
+     * @param {string} noteText
+     */
+    addNote: (disputeId, noteText) =>
+      request(`/disputes/${disputeId}/notes`, { method: 'POST', body: { note_text: noteText } }),
+
+    /**
+     * Add evidence to a dispute.
+     * @param {string} disputeId
+     * @param {{ file_url?: string, file_path?: string, file_type?: string, description?: string }} evidence
+     */
+    addEvidence: (disputeId, evidence) =>
+      request(`/disputes/${disputeId}/evidence`, { method: 'POST', body: evidence }),
+
+    /**
+     * Resolve a dispute (admin only).
+     * @param {string} disputeId
+     * @param {string} outcome - "Refund Buyer" | "Release to Vendor" | "Split" | "Closed" | "Dismissed"
+     * @param {string} notes
+     */
+    resolve: (disputeId, outcome, notes) =>
+      request(`/disputes/${disputeId}/resolve`, {
+        method: 'PATCH',
+        body: { resolution_outcome: outcome, resolution_notes: notes },
+      }),
+  },
+};
+
+export default api;

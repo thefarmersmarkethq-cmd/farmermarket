@@ -1,14 +1,52 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import ErrorState from '../ui/ErrorState';
+import useWebSocket from '../../hooks/useWebSocket';
+import useUIStore from '../../stores/useUIStore';
 
 const VendorOpsTab = ({
   orders = [],
   formatCurrency,
   onAcceptOrder,
   onRejectOrder,
-  onFulfillOrder
+  onFulfillOrder,
+  loading = false,
+  error = null,
+  onRetry,
 }) => {
+  const showToast = useUIStore((s) => s.showToast);
+
+  // ── WebSocket listener for new order notifications ────────────────────
+  const { status: wsStatus, lastMessage: wsMessage, connect: wsConnect, disconnect: wsDisconnect } = useWebSocket(
+    '/ws/vendor/orders',
+    { autoConnect: false }
+  );
+
+  useEffect(() => {
+    wsConnect();
+    return () => wsDisconnect();
+  }, [wsConnect, wsDisconnect]);
+
+  useEffect(() => {
+    if (wsMessage && wsMessage.type === 'new_order') {
+      showToast(`New order received: ${wsMessage.order_id}`, 'info');
+    }
+  }, [wsMessage, showToast]);
+
+  const prevWsStatusRef = useRef(wsStatus);
+  useEffect(() => {
+    if (prevWsStatusRef.current === 'connected' && wsStatus === 'disconnected') {
+      showToast('Live order notifications disconnected. Reconnecting...', 'warning');
+    }
+    if (wsStatus === 'connected' && prevWsStatusRef.current !== wsStatus) {
+      showToast('Live order notifications connected.', 'success');
+    }
+    prevWsStatusRef.current = wsStatus;
+  }, [wsStatus, showToast]);
+
   const renderBadge = (status) => {
     let classes = '';
     if (status === 'Delivered') classes = 'bg-primary/10 text-primary';
@@ -17,6 +55,14 @@ const VendorOpsTab = ({
     else classes = 'bg-surface-container text-on-surface-variant';
     return <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${classes}`}>{status}</span>;
   };
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left">
+        <ErrorState variant="server" title="Failed to load operations" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
 
   return (
     <div className="animate-in fade-in duration-200 text-left">
@@ -31,8 +77,12 @@ const VendorOpsTab = ({
         </div>
 
         <div className="flex flex-col gap-4">
-          {orders.length === 0 ? (
-            <div className="text-center py-10 font-body text-sm text-on-surface-variant">No orders in queue.</div>
+          {loading ? (
+            <div className="flex flex-col gap-4">
+              <Skeleton variant="order-row" count={4} />
+            </div>
+          ) : orders.length === 0 ? (
+            <EmptyState icon="✅" title="All caught up" message="No pending orders in your fulfillment queue." compact />
           ) : (
             orders.map(order => (
               <div key={order.id} className="p-5 rounded-3xl bg-surface-container-low border border-outline-variant/10 flex flex-col md:flex-row md:items-center justify-between gap-4 group hover:bg-white hover:shadow-soft transition-all">

@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Button from '../ui/Button';
+import api from '../../services/api';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -20,21 +21,43 @@ const UploadZone = ({ value, onChange }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [showPresets, setShowPresets] = useState(false);
+  const [failedFile, setFailedFile] = useState(null);
+  const [isUploading, setIsUploading] = useState(false);
 
   const isDataUrl = value?.startsWith('data:');
 
-  const processFile = useCallback((file) => {
+  const processFile = useCallback(async (file, isRetry = false) => {
     setUploadError('');
     if (!ACCEPTED_TYPES.includes(file.type)) {
       setUploadError('Only JPEG, PNG, or WebP images are supported.');
       return;
     }
     if (file.size > MAX_BYTES) {
-      setUploadError('Image must be 5 MB or smaller.');
+      setUploadError('File size exceeds 5 MB limit.');
       return;
     }
+
+    setIsUploading(true);
+
+    // Try to upload via API; fall back to local data URL on failure
+    try {
+      const result = await api.uploads.productImage(file);
+      if (result && result.url) {
+        onChange(result.url);
+        setFailedFile(null);
+        setIsUploading(false);
+        return;
+      }
+    } catch {
+      // Upload failed — store file for retry
+      if (!isRetry) setFailedFile(file);
+      setIsUploading(false);
+      return;
+    }
+
+    // Fallback: read as data URL
     const reader = new FileReader();
-    reader.onload = (e) => onChange(e.target.result);
+    reader.onload = (e) => { onChange(e.target.result); setFailedFile(null); setIsUploading(false); };
     reader.readAsDataURL(file);
   }, [onChange]);
 
@@ -153,6 +176,20 @@ const UploadZone = ({ value, onChange }) => {
           {uploadError && (
             <p className="font-body text-xs font-bold text-error">{uploadError}</p>
           )}
+
+          {failedFile && !isDataUrl && (
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-error/5 border border-error/20">
+              <p className="font-body text-xs text-on-surface-variant flex-1">Server upload failed. Image saved locally.</p>
+              <button
+                type="button"
+                onClick={() => { processFile(failedFile, true); }}
+                disabled={isUploading}
+                className="px-4 py-2 rounded-lg bg-error text-white text-xs font-bold hover:bg-error/90 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {isUploading ? 'Retrying...' : 'Retry Upload'}
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>
@@ -205,6 +242,7 @@ const ProductFormModal = ({ isOpen, onClose, product, onSubmit }) => {
       name,
       category,
       location,
+      origin: location,
       priceValue: Number(priceValue),
       price: `\u20a6${Number(priceValue).toLocaleString()}`,
       stock: Number(stock),

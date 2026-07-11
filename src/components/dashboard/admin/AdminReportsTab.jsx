@@ -1,5 +1,7 @@
 import React from 'react';
 import Button from '../../ui/Button';
+import Skeleton from '../../ui/Skeleton';
+import ErrorState from '../../ui/ErrorState';
 
 const REPORT_TABS = [
   { id: 'revenue', label: 'Revenue Reports' },
@@ -9,7 +11,28 @@ const REPORT_TABS = [
   { id: 'customer', label: 'Acquisitions' },
 ];
 
-const AdminReportsTab = ({ reportsTab, setReportsTab, vendors, onShowToast }) => (
+const AdminReportsTab = ({ reportsTab, setReportsTab, vendors, onShowToast, loading = false, error = null, onRetry }) => {
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-300 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+        <div className="mb-6">
+          <h2 className="font-display font-bold text-xl text-on-surface tracking-tight">Interactive Platform Reports</h2>
+          <p className="font-body text-xs text-on-surface-variant mt-1 font-medium">Loading report data...</p>
+        </div>
+        <Skeleton count={6} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-300 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+        <ErrorState variant="server" title="Failed to load reports" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
+
+  return (
   <div className="animate-in fade-in duration-300 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
     <div className="mb-6">
       <h2 className="font-display font-bold text-xl text-on-surface tracking-tight">Interactive Platform Reports</h2>
@@ -161,6 +184,7 @@ const AdminReportsTab = ({ reportsTab, setReportsTab, vendors, onShowToast }) =>
       </div>
     )}
   </div>
-);
+  );
+};
 
 export default AdminReportsTab;

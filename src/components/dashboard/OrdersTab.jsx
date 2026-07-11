@@ -1,25 +1,65 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
-import { ORDER_FILTERS } from '../../data/mockData';
-import { useCustomer, formatCurrency } from '../../context/CustomerContext';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import ErrorState from '../ui/ErrorState';
+import useOrderStore from '../../stores/useOrderStore';
+import useUIStore from '../../stores/useUIStore';
+import useWebSocket from '../../hooks/useWebSocket';
+import { formatCurrency } from '../../utils/format';
 
-const OrdersTab = () => {
-  const {
-    selectedOrderForTracking,
-    setSelectedOrderForTracking,
-    orderFilter,
-    setOrderFilter,
-    filteredOrders,
-    handleDownloadReceipt,
-    handleTabChange,
-    handleCancelOrder: onCancelOrder,
-  } = useCustomer();
+const OrdersTab = ({ onNavigate }) => {
+  const selectedOrderForTracking = useOrderStore((s) => s.selectedOrderForTracking);
+  const setSelectedOrderForTracking = useOrderStore((s) => s.setSelectedOrderForTracking);
+  const orderFilter = useOrderStore((s) => s.orderFilter);
+  const setOrderFilter = useOrderStore((s) => s.setOrderFilter);
+  const getFilteredOrders = useOrderStore((s) => s.getFilteredOrders);
+  const downloadReceipt = useOrderStore((s) => s.downloadReceipt);
+  const cancelOrder = useOrderStore((s) => s.cancelOrder);
+  const ORDER_FILTERS = useOrderStore((s) => s.ORDER_FILTERS);
+
+  const loading = useUIStore((s) => s.loading);
+  const showToast = useUIStore((s) => s.showToast);
+  const ordersError = useOrderStore((s) => s.ordersError);
+  const clearOrdersError = useOrderStore((s) => s.clearOrdersError);
+  const fetchCustomerOrders = useOrderStore((s) => s.fetchCustomerOrders);
+  const filteredOrders = getFilteredOrders();
+
+  // ── WebSocket for live order tracking ─────────────────────────────────
+  const { status: wsStatus, lastMessage: wsMessage, connect: wsConnect, disconnect: wsDisconnect } = useWebSocket(
+    selectedOrderForTracking ? `/ws/orders/${selectedOrderForTracking.id}` : '',
+    { autoConnect: false }
+  );
+
+  useEffect(() => {
+    if (selectedOrderForTracking) {
+      wsConnect();
+      return () => wsDisconnect();
+    }
+  }, [selectedOrderForTracking?.id, wsConnect, wsDisconnect]);
+
+  useEffect(() => {
+    if (wsMessage && wsMessage.status) {
+      showToast(`Order ${selectedOrderForTracking?.id} status: ${wsMessage.status}`, 'info');
+    }
+  }, [wsMessage, selectedOrderForTracking?.id, showToast]);
+
+  const prevWsStatusRef = useRef(wsStatus);
+  useEffect(() => {
+    if (prevWsStatusRef.current === 'connected' && wsStatus === 'disconnected') {
+      showToast('Live order tracking disconnected. Attempting to reconnect...', 'warning');
+    }
+    if (wsStatus === 'connected' && selectedOrderForTracking) {
+      showToast('Live tracking connected.', 'success');
+    }
+    prevWsStatusRef.current = wsStatus;
+  }, [wsStatus, showToast, selectedOrderForTracking]);
 
   if (selectedOrderForTracking) {
     return (
       <div className="animate-in slide-in-from-right duration-300">
-        <button 
+        <button
           onClick={() => setSelectedOrderForTracking(null)}
           type="button"
           className="flex items-center gap-2 text-primary font-bold mb-6 hover:underline outline-none focus-visible:ring-2 rounded-sm cursor-pointer"
@@ -46,7 +86,7 @@ const OrdersTab = () => {
               { label: 'Packed', state: 'completed' },
               { label: 'In Transit', state: selectedOrderForTracking.status === 'In Transit' ? 'current' : selectedOrderForTracking.status === 'Delivered' ? 'completed' : 'pending' },
               { label: 'Delivered', state: selectedOrderForTracking.status === 'Delivered' ? 'current' : 'pending' },
-            ].map((step, index) => (
+            ].map((step) => (
               <div key={step.label} className="relative z-10 flex flex-col items-center gap-2">
                 <div
                   className={`w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center font-bold text-[10px] md:text-xs transition-colors ${
@@ -57,7 +97,7 @@ const OrdersTab = () => {
                         : 'bg-surface border-2 border-surface text-on-surface-variant'
                   }`}
                 >
-                  {step.state === 'completed' ? '✓' : index + 1}
+                  {step.state === 'completed' ? '✓' : undefined}
                 </div>
                 <p className={`absolute -bottom-7 w-max text-[10px] md:text-xs font-medium text-center ${
                   step.state === 'completed'
@@ -109,19 +149,23 @@ const OrdersTab = () => {
         ))}
       </div>
 
-      {filteredOrders.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-12 mt-8 animate-in fade-in zoom-in duration-300">
-          <div className="w-24 h-24 rounded-full bg-surface flex items-center justify-center">
-            <svg className="w-10 h-10 text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-          </div>
-          <p className="font-display font-semibold text-lg text-on-surface mt-6 text-center">No orders in this status</p>
-          <p className="font-body text-on-surface-variant text-sm text-center mt-2">Switch filters or place a fresh order from the browse page.</p>
-          <Button variant="accent" size="sm" className="mx-auto mt-6 active:scale-95 transition-transform duration-100" onClick={() => handleTabChange('browse')}>Browse Products</Button>
+      {ordersError ? (
+        <ErrorState
+          variant="server"
+          message={ordersError}
+          onRetry={() => { clearOrdersError(); fetchCustomerOrders(); }}
+        />
+      ) : loading ? (
+        <div className="flex flex-col gap-4">
+          <Skeleton variant="order-row" count={4} />
         </div>
+      ) : filteredOrders.length === 0 ? (
+        <EmptyState
+          icon="📦"
+          title="No orders in this status"
+          message="Switch filters or place a fresh order from the browse page."
+          action={{ label: 'Browse Products', onClick: () => onNavigate && onNavigate('browse') }}
+        />
       ) : (
         <div className="flex flex-col gap-4">
           {filteredOrders.map((order) => (
@@ -148,16 +192,16 @@ const OrdersTab = () => {
               <div className="flex justify-between items-center mt-4 pt-1">
                 <span className="font-display font-bold text-lg text-primary">{formatCurrency(order.total)}</span>
                 <div className="flex gap-2">
-                  <button 
-                    onClick={() => handleDownloadReceipt(order)} 
+                  <button
+                    onClick={() => downloadReceipt(order)}
                     type="button"
                     className="font-body text-sm text-on-surface-variant font-medium hover:text-primary outline-none focus-visible:ring-2 focus-visible:ring-secondary-container rounded-sm px-2 min-h-[44px] flex items-center cursor-pointer"
                   >
                     Receipt
                   </button>
                   {order.status === 'Processing' && (
-                    <button 
-                      onClick={() => onCancelOrder(order)}
+                    <button
+                      onClick={() => cancelOrder(order)}
                       type="button"
                       className="font-body text-sm text-error font-bold hover:underline outline-none focus-visible:ring-2 focus-visible:ring-secondary-container rounded-sm px-2 min-h-[44px] flex items-center cursor-pointer"
                     >
@@ -165,7 +209,7 @@ const OrdersTab = () => {
                     </button>
                   )}
                   {order.status !== 'Delivered' && (
-                    <button 
+                    <button
                       onClick={() => setSelectedOrderForTracking(order)}
                       type="button"
                       className="font-body text-sm text-primary font-bold hover:underline outline-none focus-visible:ring-2 focus-visible:ring-secondary-container rounded-sm px-2 min-h-[44px] flex items-center cursor-pointer"

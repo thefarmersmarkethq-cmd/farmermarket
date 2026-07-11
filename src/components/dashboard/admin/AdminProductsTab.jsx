@@ -1,5 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Button from '../../ui/Button';
+import Skeleton from '../../ui/Skeleton';
+import EmptyState from '../../ui/EmptyState';
+import ErrorState from '../../ui/ErrorState';
+import useUIStore from '../../../stores/useUIStore';
 import { formatCurrency } from '../../../utils/format';
 
 const renderBadge = (status) => {
@@ -31,7 +35,57 @@ const AdminProductsTab = ({
   onAddCategory,
   onRemoveCategory,
   onSaveProduct,
-}) => (
+  loading = false,
+  error = null,
+  onRetry,
+}) => {
+  const showToast = useUIStore((s) => s.showToast);
+  const [visibleCount, setVisibleCount] = useState(15);
+  const PAGE_SIZE = 15;
+
+  const handleLoadMore = () => setVisibleCount((prev) => prev + PAGE_SIZE);
+
+  // Reset pagination when products list changes (e.g., after search/filter)
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [products.length]);
+
+  const visibleProducts = products.slice(0, visibleCount);
+
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left">
+        <div className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+          <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Product Catalog Audit</h3>
+          <div className="flex flex-col gap-4">
+            <Skeleton variant="order-row" count={5} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-200">
+        <ErrorState variant="server" title="Failed to load products" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
+
+  if (products.length === 0) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+          <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Product Catalog Audit</h3>
+          <EmptyState icon="🌱" title="No products listed" message="No products in the catalog yet." />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+
   <>
     <div className="animate-in fade-in duration-200 text-left grid grid-cols-1 lg:grid-cols-3 gap-8">
       {/* Products Catalog Table */}
@@ -50,7 +104,7 @@ const AdminProductsTab = ({
               </tr>
             </thead>
             <tbody>
-              {products.map((p) => (
+              {visibleProducts.map((p) => (
                 <tr key={p.id} className="border-b border-outline-variant/10 font-body text-sm hover:bg-background/40 transition-colors">
                   <td className="py-4">
                     <div className="flex items-center gap-3">
@@ -73,12 +127,12 @@ const AdminProductsTab = ({
                     <div className="flex gap-2 justify-end">
                       {p.status === 'Pending Approval' && (
                         <>
-                          <Button variant="primary" size="xs" className="!px-2.5 font-bold" onClick={() => onApproveProduct(p.id)}>Approve</Button>
-                          <Button variant="ghost" size="xs" className="!px-2.5 !bg-error/5 hover:!bg-error/15 !text-error font-bold" onClick={() => onRejectProduct(p.id)}>Reject</Button>
+                          <Button variant="primary" size="xs" className="!px-2.5 font-bold" onClick={() => { onApproveProduct(p.id); showToast('Product approved.', 'success'); }}>Approve</Button>
+                          <Button variant="ghost" size="xs" className="!px-2.5 !bg-error/5 hover:!bg-error/15 !text-error font-bold" onClick={() => { onRejectProduct(p.id); showToast('Product rejected.', 'warning'); }}>Reject</Button>
                         </>
                       )}
-                      <button onClick={() => setEditingProduct(p)} className="font-body text-xs text-primary font-bold hover:underline ml-2 cursor-pointer">Edit</button>
-                      <button onClick={() => onRemoveProduct(p.id)} className="font-body text-xs text-error font-bold hover:underline ml-2 cursor-pointer">Remove</button>
+                      <button onClick={() => { setEditingProduct(p); showToast('Opening product editor.', 'info'); }} className="font-body text-xs text-primary font-bold hover:underline ml-2 cursor-pointer">Edit</button>
+                      <button onClick={() => { onRemoveProduct(p.id); showToast('Product removed.', 'warning'); }} className="font-body text-xs text-error font-bold hover:underline ml-2 cursor-pointer">Remove</button>
                     </div>
                   </td>
                 </tr>
@@ -86,6 +140,17 @@ const AdminProductsTab = ({
             </tbody>
           </table>
         </div>
+        {products.length > visibleCount && (
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={handleLoadMore}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full border-2 border-outline-variant font-body text-sm font-bold text-on-surface hover:bg-background hover:border-primary/30 transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-secondary-container outline-none"
+            >
+              Show More ({products.length - visibleCount} remaining)
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Categories Panel */}
@@ -144,6 +209,7 @@ const AdminProductsTab = ({
       </div>
     )}
   </>
-);
+  );
+};
 
 export default AdminProductsTab;

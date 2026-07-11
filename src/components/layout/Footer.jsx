@@ -49,7 +49,7 @@ const Footer = () => {
             <h4 className="font-body font-bold text-xs text-secondary-container tracking-widest uppercase mb-5">Shop</h4>
             <ul className="flex flex-col gap-2">
               {[
-                { label: 'All Products', href: '/signup', internal: true },
+                { label: 'All Products', href: '/dashboard/customer/browse', internal: true },
                 { label: 'Grains & Rice', href: '/#products', internal: false },
                 { label: 'Vegetables', href: '/#products', internal: false },
                 { label: 'Protein', href: '/#products', internal: false },
@@ -116,7 +116,7 @@ const Footer = () => {
 
         {/* Bottom bar */}
         <div className="mt-8 flex justify-between items-center flex-wrap gap-4">
-          <p className="font-body font-medium text-xs text-white/30">© 2026 Farmers Market. All rights reserved.</p>
+          <p className="font-body font-medium text-xs text-white/30">© {new Date().getFullYear()} Farmers Market. All rights reserved.</p>
           <p className="font-body font-medium text-xs text-white/30">Made for Nigerian households.</p>
         </div>
       </div>

@@ -3,7 +3,7 @@
  * @param {number} amount
  * @returns {string}  e.g. "₦12,000"
  */
-export const formatCurrency = (amount) => `₦${amount.toLocaleString()}`;
+export const formatCurrency = (amount) => `₦${(amount ?? 0).toLocaleString()}`;
 
 /**
  * Generates a collision-resistant unique ID using crypto.randomUUID().

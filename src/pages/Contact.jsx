@@ -1,28 +1,24 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import ToastNotification from '../components/dashboard/ToastNotification';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import useUIStore from '../stores/useUIStore';
 
 const Contact = () => {
   useDocumentTitle('Contact Us');
+  const showToast = useUIStore((s) => s.showToast);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('buyer'); // 'buyer', 'farmer', 'partner'
+  const [role, setRole] = useState('buyer');
   const [message, setMessage] = useState('');
-  const [toast, setToast] = useState(null);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name || !email || !message) {
-      setToast({ message: 'Please fill in all required fields.', variant: 'error' });
+      showToast('Please fill in all required fields.', 'error');
       return;
     }
-    // Mock submit successful
-    setToast({
-      message: 'Thank you! Your message has been received. Our team will contact you within 24 hours.',
-      variant: 'success'
-    });
+    showToast('Thank you! Your message has been received. Our team will contact you within 24 hours.', 'success');
     setName('');
     setEmail('');
     setRole('buyer');
@@ -159,16 +155,7 @@ const Contact = () => {
             </form>
           </motion.div>
         </div>
-      </div>
-
-      {toast && (
-        <ToastNotification
-          message={toast.message}
-          variant={toast.variant}
-          onClose={() => setToast(null)}
-        />
-      )}
-    </div>
+      </div>    </div>
   );
 };
 

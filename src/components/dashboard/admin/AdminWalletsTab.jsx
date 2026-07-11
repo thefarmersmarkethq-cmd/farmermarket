@@ -1,5 +1,8 @@
 import React from 'react';
 import Button from '../../ui/Button';
+import Skeleton from '../../ui/Skeleton';
+import EmptyState from '../../ui/EmptyState';
+import ErrorState from '../../ui/ErrorState';
 import { formatCurrency } from '../../../utils/format';
 
 const AdminWalletsTab = ({
@@ -9,8 +12,50 @@ const AdminWalletsTab = ({
   farmerRewardsRate,
   setFarmerRewardsRate,
   onShowToast,
+  onSaveSignupBonus,
+  onSaveFarmerRewardsRate,
+  loading = false,
+  error = null,
+  onRetry,
 }) => {
   const netVolume = transactions.reduce((sum, t) => sum + Math.abs(t.amount), 0);
+
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+          <div className="flex justify-between items-center mb-6">
+            <div>
+              <h3 className="font-display font-bold text-xl text-on-surface tracking-tight">Ledger & Transaction Audits</h3>
+              <p className="font-body text-xs text-on-surface-variant font-medium mt-1">Loading transactions...</p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-4">
+            <Skeleton variant="order-row" count={4} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-200">
+        <ErrorState variant="server" title="Failed to load transactions" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
+
+  if (transactions.length === 0) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+          <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Ledger & Transaction Audits</h3>
+          <EmptyState icon="💰" title="No transactions yet" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="animate-in fade-in duration-200 text-left grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -61,7 +106,7 @@ const AdminWalletsTab = ({
                 className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all"
               />
             </div>
-            <Button variant="primary" size="md" className="font-bold w-full" onClick={() => onShowToast('Signup bonus amount updated.', 'success')}>
+            <Button variant="primary" size="md" className="font-bold w-full" onClick={onSaveSignupBonus}>
               Save Incentive settings
             </Button>
           </div>
@@ -82,7 +127,7 @@ const AdminWalletsTab = ({
                 className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all"
               />
             </div>
-            <Button variant="primary" size="md" className="font-bold w-full" onClick={() => onShowToast('Farmer reward rate updated.', 'success')}>
+            <Button variant="primary" size="md" className="font-bold w-full" onClick={onSaveFarmerRewardsRate}>
               Save Reward multiplier
             </Button>
           </div>

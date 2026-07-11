@@ -3,8 +3,9 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
 import { setSession } from '../utils/session';
-import ToastNotification from '../components/dashboard/ToastNotification';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import useUIStore from '../stores/useUIStore';
+import api from '../services/api';
 
 const OtpVerification = () => {
   useDocumentTitle('Verify OTP');
@@ -13,29 +14,29 @@ const OtpVerification = () => {
   const [otp, setOtp] = useState(['', '', '', '']);
   const [error, setError] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
-  const [toast, setToast] = useState(null);
+  const [isResending, setIsResending] = useState(false);
+  const showToast = useUIStore((s) => s.showToast);
   const inputRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
 
-  // Get email and role from location state or fallback
-  const email = location.state?.email || 'your email address';
+  const email = location.state?.email || '';
   const role = location.state?.role || 'buyer';
-
-  const simulatedCode = '1234';
+  const registrationMessage = location.state?.message || '';
 
   useEffect(() => {
-    // Focus first input on mount
     inputRefs[0].current?.focus();
-  }, []);
+    if (email) {
+      api.auth.sendOtp({ email }).catch(() => {});
+    }
+  }, [email]);
 
   const handleChange = (index, value) => {
     if (isNaN(Number(value))) return;
-    
+
     const newOtp = [...otp];
     newOtp[index] = value.substring(value.length - 1);
     setOtp(newOtp);
     setError('');
 
-    // Move to next input if filled
     if (value && index < 3) {
       inputRefs[index + 1].current?.focus();
     }
@@ -47,23 +48,24 @@ const OtpVerification = () => {
     }
   };
 
-  const handleVerify = (event) => {
+  const handleVerify = async (event) => {
     event.preventDefault();
     const code = otp.join('');
-    
+
     if (code.length < 4) {
       setError('Please enter all 4 digits.');
       return;
     }
 
-    if (code !== simulatedCode) {
-      setError('Incorrect verification code. Use simulated code 1234.');
+    if (!email) {
+      setError('No email address found. Please go back and try again.');
       return;
     }
 
     setIsVerifying(true);
-    setTimeout(() => {
-      // R1: Use signed session utility instead of raw localStorage write.
+    try {
+      await api.auth.verifyOtp({ email, otp_code: code });
+
       const sessionRole = role === 'farmer' ? 'vendor' : 'customer';
       setSession({ role: sessionRole, email });
 
@@ -72,19 +74,37 @@ const OtpVerification = () => {
       } else {
         navigate('/dashboard/customer', { replace: true });
       }
-    }, 1000);
+    } catch (err) {
+      const detail = err.response?.data?.detail || err.message || 'Verification failed.';
+      setError(detail);
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
-  const handleResend = () => {
-    setOtp(['', '', '', '']);
-    setError('');
-    inputRefs[0].current?.focus();
-    setToast({ message: 'Simulated verification code resent! Use code: 1234', variant: 'success' });
+  const handleResend = async () => {
+    if (!email) {
+      showToast('No email address found.', 'error');
+      return;
+    }
+
+    setIsResending(true);
+    try {
+      await api.auth.sendOtp({ email });
+      setOtp(['', '', '', '']);
+      setError('');
+      inputRefs[0].current?.focus();
+      showToast('New verification code sent to your email.', 'success');
+    } catch (err) {
+      const detail = err.response?.data?.detail || err.message || 'Failed to resend code.';
+      setError(detail);
+    } finally {
+      setIsResending(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-6 relative overflow-hidden">
-      {/* Background decoration */}
       <div className="absolute top-[-20%] right-[-10%] w-[600px] h-[600px] bg-secondary-container/5 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-[-20%] left-[-10%] w-[600px] h-[600px] bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -103,9 +123,11 @@ const OtpVerification = () => {
           <p className="font-body text-on-surface-variant mt-2 font-medium">
             We've sent a 4-digit code to <span className="text-on-surface font-semibold">{email}</span>.
           </p>
-          <div className="mt-2 text-xs font-bold text-primary bg-primary/5 py-1 px-3 rounded-full inline-block">
-            Simulated Verification Code: <span className="underline">{simulatedCode}</span>
-          </div>
+          {registrationMessage && (
+            <div className="mt-2 text-xs font-bold text-primary bg-primary/5 py-2 px-3 rounded-xl text-center">
+              {registrationMessage}
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleVerify} className="flex flex-col gap-6">
@@ -147,14 +169,14 @@ const OtpVerification = () => {
             <button
               onClick={handleResend}
               type="button"
-              className="text-primary font-bold hover:underline cursor-pointer"
+              disabled={isResending}
+              className="text-primary font-bold hover:underline cursor-pointer disabled:opacity-50"
             >
-              Resend Code
+              {isResending ? 'Sending...' : 'Resend Code'}
             </button>
           </p>
         </div>
       </motion.div>
-      {toast && <ToastNotification message={toast.message} variant={toast.variant} onClose={() => setToast(null)} />}
     </div>
   );
 };

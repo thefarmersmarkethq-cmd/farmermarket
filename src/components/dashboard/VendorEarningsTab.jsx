@@ -1,14 +1,58 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Button from '../ui/Button';
 import Badge from '../ui/Badge';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import ErrorState from '../ui/ErrorState';
+import useUIStore from '../../stores/useUIStore';
 
 const VendorEarningsTab = ({
   earningsSummary,
   payoutHistory = [],
   formatCurrency,
-  onRequestPayout
+  onRequestPayout,
+  loading = false,
+  error = null,
+  onRetry,
 }) => {
+  const showToast = useUIStore((s) => s.showToast);
+  const [payoutLoading, setPayoutLoading] = useState(false);
   const canRequest = earningsSummary?.pendingPayout > 0;
+
+  const handleRequestPayout = async () => {
+    setPayoutLoading(true);
+    showToast('Processing payout request...', 'info');
+    try {
+      await onRequestPayout();
+    } catch (err) {
+      showToast('Payout request failed. Please try again.', 'error');
+    } finally {
+      setPayoutLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-300 text-left">
+        <div className="mb-8">
+          <h2 className="font-display font-bold text-2xl text-on-surface tracking-tight">Earnings Reports</h2>
+          <p className="font-body text-sm text-on-surface-variant mt-1 font-medium font-semibold">Loading earnings data...</p>
+        </div>
+        <Skeleton variant="stats-grid" count={3} />
+        <div className="mt-8">
+          <Skeleton variant="order-row" count={3} />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-300 text-left">
+        <ErrorState variant="server" title="Failed to load earnings" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
 
   return (
     <div className="animate-in fade-in duration-300 text-left">
@@ -46,15 +90,15 @@ const VendorEarningsTab = ({
             <p className="font-display font-bold text-3xl text-secondary-container mt-3 relative z-10">{formatCurrency(earningsSummary?.pendingPayout || 0)}</p>
           </div>
           <button
-            onClick={onRequestPayout}
-            disabled={!canRequest}
+            onClick={handleRequestPayout}
+            disabled={!canRequest || payoutLoading}
             className={`w-full py-2 px-4 rounded-xl font-body text-xs font-bold transition-all relative z-10 cursor-pointer ${
-              canRequest 
+              canRequest && !payoutLoading
                 ? 'bg-secondary-container text-primary hover:bg-secondary-container/90 active:scale-95' 
                 : 'bg-white/10 text-white/40 cursor-not-allowed'
             }`}
           >
-            Request Payout
+            {payoutLoading ? 'Processing...' : 'Request Payout'}
           </button>
         </div>
       </div>
@@ -65,7 +109,7 @@ const VendorEarningsTab = ({
         
         <div className="flex flex-col gap-3">
           {payoutHistory.length === 0 ? (
-            <p className="font-body text-xs text-on-surface-variant font-medium text-center py-6">No previous payouts completed.</p>
+            <EmptyState icon="💰" title="No payouts yet" message="No previous payouts completed." compact />
           ) : (
             payoutHistory.map((tx) => (
               <div key={tx.id} className="flex justify-between items-center py-4 border-b border-outline-variant/10 last:border-0 hover:bg-background/20 px-2 -mx-2 rounded-xl transition-colors">

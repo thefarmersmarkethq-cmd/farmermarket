@@ -1,14 +1,41 @@
 import React from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
+import Skeleton from '../ui/Skeleton';
+import EmptyState from '../ui/EmptyState';
+import ErrorState from '../ui/ErrorState';
 
 const VendorHomeTab = ({
   products = [],
   orders = [],
   formatCurrency,
   handleTabChange,
-  earningsSummary
+  earningsSummary,
+  loading = false,
+  error = null,
+  onRetry,
 }) => {
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-300">
+        <ErrorState variant="server" title="Failed to load dashboard" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-300">
+        <Skeleton variant="stats-grid" count={4} />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-8">
+          <div className="lg:col-span-2 flex flex-col gap-6">
+            <Skeleton variant="order-row" count={3} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Compute Stats
   const revenue = orders.filter(o => o.status === 'Delivered').reduce((sum, o) => sum + o.total, 0);
   const activeOrders = orders.filter(o => o.status === 'Processing' || o.status === 'In Transit').length;
@@ -47,7 +74,7 @@ const VendorHomeTab = ({
             </h3>
             
             {stockAlerts.length === 0 ? (
-              <p className="font-body text-xs text-on-surface-variant font-medium">All products are healthy and well-stocked.</p>
+              <EmptyState icon="✅" title="All stocked up" message="All products are healthy and well-stocked." compact />
             ) : (
               <div className="flex flex-col gap-3">
                 {stockAlerts.map(prod => (
@@ -64,9 +91,9 @@ const VendorHomeTab = ({
                     
                     <div className="flex items-center gap-4">
                       {prod.stock === 0 ? (
-                        <Badge variant="red">Out of Stock</Badge>
+                        <Badge variant="error">Out of Stock</Badge>
                       ) : (
-                        <Badge variant="amber">Low Stock ({prod.stock}kg)</Badge>
+                        <Badge variant="muted">Low Stock ({prod.stock}kg)</Badge>
                       )}
                       <button 
                         onClick={() => handleTabChange('catalog')}

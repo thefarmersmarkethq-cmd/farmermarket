@@ -1,43 +1,90 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Tag from '../ui/Tag';
-import { useCustomer, formatCurrency } from '../../context/CustomerContext';
+import useProductStore from '../../stores/useProductStore';
+import useCartStore from '../../stores/useCartStore';
+import useWalletStore from '../../stores/useWalletStore';
+import useUIStore from '../../stores/useUIStore';
+import { formatCurrency } from '../../utils/format';
 
 const ProductDetailsModal = () => {
-  const {
-    selectedProduct: product,
-    modalQuantity: quantity,
-    adjustModalQuantity: onAdjustQuantity,
-    handleAddToCartFromModal: onAddToCart,
-    handleBuyNow: onBuyNow,
-    setSelectedProduct,
-  } = useCustomer();
+  const selectedProduct = useProductStore((s) => s.selectedProduct);
+  const modalQuantity = useProductStore((s) => s.modalQuantity);
+  const adjustModalQuantity = useProductStore((s) => s.adjustModalQuantity);
+  const closeProductDetails = useProductStore((s) => s.closeProductDetails);
 
+  const addToCartFromModal = useCartStore((s) => s.addToCartFromModal);
+  const buyNow = useCartStore((s) => s.buyNow);
+  const walletBalance = useWalletStore((s) => s.walletBalance);
+  const refreshBalance = useWalletStore((s) => s.refreshBalance);
+  const addTransaction = useWalletStore((s) => s.addTransaction);
+  const showToast = useUIStore((s) => s.showToast);
+
+  const [buyingLoading, setBuyingLoading] = useState(false);
+  const [cartLoading, setCartLoading] = useState(false);
+
+  const product = selectedProduct;
+  const quantity = modalQuantity;
   const isOpen = product !== null;
-  const onClose = () => setSelectedProduct(null);
+  const onClose = closeProductDetails;
+
   if (!isOpen || !product) return null;
+
+  const handleBuyNow = async () => {
+    const totalKobo = ((product.priceValue || 0) * 100 * quantity) + (850 * 100);
+    const totalNaira = Math.round(totalKobo / 100);
+
+    if (walletBalance < totalNaira) {
+      showToast('Insufficient wallet balance to Buy Now. Please top up.', 'error');
+      return;
+    }
+
+    setBuyingLoading(true);
+    try {
+      const result = await buyNow(product, quantity);
+      await refreshBalance();
+      addTransaction({
+        id: `WTX-${Date.now()}`,
+        type: 'Payment',
+        amount: -totalNaira,
+        date: 'Just now',
+        status: 'Success',
+      });
+      showToast(`Purchase complete! Order placed for ${product.name}.`, 'success');
+      onClose();
+    } catch (err) {
+      showToast(err.detail || 'Failed to place order.', 'error');
+    } finally {
+      setBuyingLoading(false);
+    }
+  };
+
+  const handleAddToCart = () => {
+    setCartLoading(true);
+    addToCartFromModal(product, quantity);
+    showToast(`${quantity}kg ${product.name} added to your cart.`, 'success');
+    onClose();
+    setTimeout(() => setCartLoading(false), 300);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Dark Blur Overlay */}
-      <div 
-        className="absolute inset-0 bg-primary/40 backdrop-blur-sm transition-opacity" 
+      <div
+        className="absolute inset-0 bg-primary/40 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
-      {/* Modal Container */}
       <div className="relative bg-white w-full max-w-2xl rounded-3xl overflow-hidden shadow-level-3 border border-outline-variant/30 flex flex-col md:flex-row z-10 animate-in zoom-in-95 duration-300 max-h-[90vh] md:max-h-[600px]">
-        {/* Left Side: Product Image */}
         <div className="w-full md:w-1/2 bg-surface relative min-h-[240px] md:min-h-full">
-          <img 
-            src={product.image} 
-            alt={product.name} 
-            className="w-full h-full object-cover" 
+          <img
+            src={product.image}
+            alt={product.name}
+            className="w-full h-full object-cover"
           />
-          <button 
+          <button
             type="button"
-            onClick={onClose} 
+            onClick={onClose}
             className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:bg-white shadow-sm border border-outline-variant/20 transition-all cursor-pointer md:hidden"
             aria-label="Close details"
           >
@@ -48,22 +95,20 @@ const ProductDetailsModal = () => {
           )}
         </div>
 
-        {/* Right Side: Details & Actions */}
         <div className="w-full md:w-1/2 p-6 md:p-8 flex flex-col justify-between overflow-y-auto no-scrollbar">
-          {/* Header */}
           <div>
             <div className="flex justify-between items-start mb-2">
               <Tag>{product.category}</Tag>
-              <button 
+              <button
                 type="button"
-                onClick={onClose} 
+                onClick={onClose}
                 className="hidden md:flex w-8 h-8 rounded-full hover:bg-background items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
                 aria-label="Close details"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
               </button>
             </div>
-            
+
             <h2 className="font-display font-bold text-2xl text-on-surface tracking-tight">{product.name}</h2>
             <p className="font-body text-xs font-semibold text-on-surface-variant mt-1">{product.location}</p>
 
@@ -84,52 +129,47 @@ const ProductDetailsModal = () => {
             </div>
           </div>
 
-          {/* Actions */}
           <div className="mt-auto flex flex-col gap-4">
             <div className="flex items-center justify-between bg-surface border border-surface rounded-xl px-3 py-1.5 min-h-[44px]">
-              <button 
-                type="button" 
-                onClick={() => onAdjustQuantity(product.id, -1)} 
+              <button
+                type="button"
+                onClick={() => adjustModalQuantity(-1)}
                 className="text-on-surface-variant hover:text-primary font-bold text-xl w-8 h-8 flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-secondary-container transition-colors leading-none cursor-pointer"
-                aria-label={`Decrease quantity`}
+                aria-label="Decrease quantity"
               >
                 −
               </button>
               <span className="font-body text-sm font-semibold text-on-surface w-6 text-center leading-none">
                 {quantity}
               </span>
-              <button 
-                type="button" 
-                onClick={() => onAdjustQuantity(product.id, 1)} 
+              <button
+                type="button"
+                onClick={() => adjustModalQuantity(1)}
                 className="text-secondary-container hover:text-primary font-bold text-xl w-8 h-8 flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-secondary-container transition-colors leading-none cursor-pointer"
-                aria-label={`Increase quantity`}
+                aria-label="Increase quantity"
               >
                 +
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <Button 
-                variant="ghost" 
-                size="md" 
+              <Button
+                variant="ghost"
+                size="md"
                 className="w-full font-bold active:scale-95 transition-transform"
-                onClick={() => {
-                  onAddToCart(product);
-                  onClose();
-                }}
+                disabled={cartLoading || buyingLoading}
+                onClick={handleAddToCart}
               >
-                Add to Cart
+                {cartLoading ? 'Adding...' : 'Add to Cart'}
               </Button>
-              <Button 
-                variant="accent" 
-                size="md" 
+              <Button
+                variant="accent"
+                size="md"
                 className="w-full font-bold active:scale-95 transition-transform"
-                onClick={() => {
-                  onBuyNow(product, quantity);
-                  onClose();
-                }}
+                disabled={cartLoading || buyingLoading}
+                onClick={handleBuyNow}
               >
-                Buy Now
+                {buyingLoading ? 'Processing...' : 'Buy Now'}
               </Button>
             </div>
           </div>

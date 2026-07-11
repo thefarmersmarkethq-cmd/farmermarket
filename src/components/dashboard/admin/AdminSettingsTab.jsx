@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Button from '../../ui/Button';
 import Badge from '../../ui/Badge';
+import ErrorState from '../../ui/ErrorState';
 
 const SETTINGS_SUB_TABS = [
   { id: 'general', label: 'Global Configurations' },
@@ -21,7 +22,32 @@ const AdminSettingsTab = ({
   setGatewayMode,
   users,
   onShowToast,
-}) => (
+  onSaveSettings,
+  error = null,
+}) => {
+  const [saving, setSaving] = useState(false);
+
+  const handleSaveSettings = async () => {
+    setSaving(true);
+    onShowToast('Saving all configuration...', 'info');
+    try {
+      await onSaveSettings();
+    } catch (e) {
+      onShowToast('Failed to save settings.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-300 text-left">
+        <ErrorState variant="server" title="Settings error" message={error} />
+      </div>
+    );
+  }
+
+  return (
   <div className="animate-in fade-in duration-300 text-left">
     <div className="mb-8 flex justify-between items-end">
       <div>
@@ -32,9 +58,10 @@ const AdminSettingsTab = ({
         variant="primary"
         size="md"
         className="font-bold !px-10 ml-auto md:ml-0 cursor-pointer"
-        onClick={() => onShowToast('All configuration updates saved.', 'success')}
+        onClick={handleSaveSettings}
+        disabled={saving}
       >
-        Save Settings
+        {saving ? 'Saving...' : 'Save Settings'}
       </Button>
     </div>
 
@@ -190,6 +217,7 @@ const AdminSettingsTab = ({
       </div>
     </div>
   </div>
-);
-
+  );
+};
+ 
 export default AdminSettingsTab;

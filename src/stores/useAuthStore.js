@@ -1,0 +1,148 @@
+/**
+ * useAuthStore — Authentication & Session State
+ *
+ * Centralises auth state formerly spread across CustomerContext, App.jsx,
+ * AdminDashboard, VendorDashboard, and session utility calls.
+ *
+ * On mount / explicit call, validates session server-side via GET /auth/me.
+ * Exposes login/logout actions that keep session.js in sync.
+ */
+import { create } from 'zustand';
+import { getSession, setSession, clearSession } from '../utils/session';
+import api from '../services/api';
+
+const useAuthStore = create((set, get) => ({
+  // ── State ──────────────────────────────────────────────────────────────
+  /** Whether the user is authenticated (client-side check) */
+  isAuthenticated: false,
+  /** 'customer' | 'vendor' | 'admin' | null */
+  role: null,
+  /** User email */
+  email: '',
+  /** JWT access token */
+  token: null,
+  /** Whether a server-side validation is in progress */
+  isAuthLoading: true,
+  /** Full user profile from GET /auth/me (nullable) */
+  user: null,
+
+  // ── Actions ────────────────────────────────────────────────────────────
+
+  /**
+   * Initialize auth state from localStorage session.
+   * Call this once on app mount before doing server validation.
+   */
+  initFromSession: () => {
+    const session = getSession();
+    set({
+      isAuthenticated: session.isAuthenticated,
+      role: session.role,
+      email: session.email,
+      token: session.token || null,
+      isAuthLoading: true, // server check hasn't completed yet
+    });
+  },
+
+  /**
+   * Server-side session validation.
+   * Call GET /auth/me. If it succeeds, the session is valid.
+   * If 401 or error, clear the session.
+   */
+  validateWithServer: async () => {
+    const { token } = get();
+    if (!token) {
+      set({ isAuthLoading: false });
+      return;
+    }
+
+    try {
+      const userData = await api.auth.me();
+      set({
+        isAuthenticated: true,
+        isAuthLoading: false,
+        user: userData,
+        email: userData.email || get().email,
+        role: userData.role || get().role,
+      });
+    } catch {
+      // Session invalid — clear it
+      clearSession();
+      set({
+        isAuthenticated: false,
+        role: null,
+        email: '',
+        token: null,
+        user: null,
+        isAuthLoading: false,
+      });
+    }
+  },
+
+  /**
+   * Perform full auth check on app mount:
+   * 1. Read from localStorage
+   * 2. Validate with server
+   */
+  checkAuth: async () => {
+    get().initFromSession();
+    await get().validateWithServer();
+  },
+
+  /**
+   * Log the user in with credentials.
+   * Calls the API, persists session, updates store.
+   * @param {{ email: string, password: string }} credentials
+   * @param {'customer'|'vendor'|'admin'} roleHint - expected role
+   */
+  login: async (credentials, roleHint = 'customer') => {
+    const res = await api.auth.login(credentials);
+    const userRole = res.user?.role || roleHint;
+    const token = res.access_token;
+    const email = res.user?.email || credentials.email;
+
+    setSession({ role: userRole, email }, token);
+    set({
+      isAuthenticated: true,
+      role: userRole,
+      email,
+      token,
+      user: res.user || null,
+    });
+  },
+
+  /**
+   * Log the user out.
+   * Calls the API, clears session, resets store.
+   */
+  logout: async () => {
+    try {
+      await api.auth.logout();
+    } catch {
+      // Ignore API errors — still clear local session
+    }
+    clearSession();
+    set({
+      isAuthenticated: false,
+      role: null,
+      email: '',
+      token: null,
+      user: null,
+    });
+  },
+
+  /**
+   * Clear session locally without API call (for 401 interceptions).
+   */
+  clearLocalSession: () => {
+    clearSession();
+    set({
+      isAuthenticated: false,
+      role: null,
+      email: '',
+      token: null,
+      user: null,
+    });
+  },
+}));
+
+export default useAuthStore;

@@ -81,6 +81,8 @@ export default {
       },
       boxShadow: {
         // Tonal Layers and Soft Ambient Depth (15% opacity of primary green #012d1d)
+        'soft': '0 2px 8px rgba(1, 45, 29, 0.08)',
+        'card': '0 4px 16px rgba(1, 45, 29, 0.12)',
         'level-1': '0 4px 14px rgba(1, 45, 29, 0.15)',
         'level-2': '0 8px 24px rgba(1, 45, 29, 0.15)',
       },

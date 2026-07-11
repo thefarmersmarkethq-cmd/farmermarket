@@ -1,58 +1,104 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Button from '../ui/Button';
-import { useCustomer } from '../../context/CustomerContext';
+import useCartStore from '../../stores/useCartStore';
+import useWalletStore from '../../stores/useWalletStore';
+import useUIStore from '../../stores/useUIStore';
+import useOrderStore from '../../stores/useOrderStore';
 
 const formatCurrency = (amount) => `₦${amount.toLocaleString()}`;
 
 const CartDrawer = () => {
-  const {
-    isCartOpen: isOpen,
-    setIsCartOpen,
-    cartItems: items,
-    cartSubtotal: subtotal,
-    updateCartQuantity,
-    handleRemoveCartItem: onRemoveItem,
-    handleCheckout: onCheckout,
-    handleTabChange,
-  } = useCustomer();
+  const navigate = useNavigate();
+  const isCartOpen = useCartStore((s) => s.isCartOpen);
+  const setIsCartOpen = useCartStore((s) => s.setIsCartOpen);
+  const cartItems = useCartStore((s) => s.cartItems);
+  const getCartSubtotal = useCartStore((s) => s.getCartSubtotal);
+  const updateCartQuantity = useCartStore((s) => s.updateCartQuantity);
+  const removeCartItem = useCartStore((s) => s.removeCartItem);
+  const checkout = useCartStore((s) => s.checkout);
+
+  const walletBalance = useWalletStore((s) => s.walletBalance);
+  const refreshBalance = useWalletStore((s) => s.refreshBalance);
+  const addTransaction = useWalletStore((s) => s.addTransaction);
+  const showToast = useUIStore((s) => s.showToast);
+
+  const items = cartItems;
+  const subtotal = getCartSubtotal();
 
   const onClose = () => setIsCartOpen(false);
   const onDecreaseQuantity = (productId) => updateCartQuantity(productId, -1);
   const onIncreaseQuantity = (productId) => updateCartQuantity(productId, 1);
-  const onBrowseProducts = () => {
-    setIsCartOpen(false);
-    handleTabChange('browse');
-  };
 
-  const [step, setStep] = useState('cart'); // 'cart' or 'payment'
+  const [step, setStep] = useState('cart');
   const [deliveryType, setDeliveryType] = useState('standard');
+  const [deliveryAddress, setDeliveryAddress] = useState('14 Admiralty Way, Lekki Phase 1, Lagos State');
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
 
-  // Reset to cart step when drawer closes
   useEffect(() => {
-    if (!isOpen) {
+    if (!isCartOpen) {
       const timer = setTimeout(() => {
         setStep('cart');
         setDeliveryType('standard');
       }, 300);
       return () => clearTimeout(timer);
     }
-  }, [isOpen]);
+  }, [isCartOpen]);
 
   const deliveryFee = deliveryType === 'standard' ? 850 : 1500;
   const grandTotal = subtotal + deliveryFee;
 
-  const handleCheckoutClick = () => {
+  const handleCheckoutClick = async () => {
     if (step === 'cart') {
       setStep('payment');
     } else {
-      onCheckout(deliveryFee);
-      setStep('cart');
+      // Confirm & Pay
+      if (!deliveryAddress.trim()) {
+        showToast('Please enter a delivery address.', 'error');
+        return;
+      }
+      if ((walletBalance ?? 0) < grandTotal) {
+        showToast('Insufficient wallet balance. Please top up to complete your purchase.', 'error');
+        return;
+      }
+
+      setCheckoutLoading(true);
+      try {
+        const newOrder = await checkout(deliveryFee, deliveryAddress, deliveryType);
+
+        // Refresh wallet balance
+        await refreshBalance();
+
+        // Add transaction
+        addTransaction({
+          id: `WTX-${Date.now()}`,
+          type: 'Payment',
+          amount: -grandTotal,
+          date: 'Just now',
+          status: 'Success',
+        });
+
+        // Add order to order store
+        const orderStore = useOrderStore.getState();
+        orderStore.setOrders([newOrder, ...orderStore.orders]);
+
+        showToast('Order placed successfully!', 'success');
+
+        // Close drawer and navigate to Orders page
+        setIsCartOpen(false);
+        navigate('/dashboard/customer/orders');
+        setStep('cart');
+      } catch (err) {
+        showToast(err.detail || 'Failed to place order.', 'error');
+      } finally {
+        setCheckoutLoading(false);
+      }
     }
   };
 
   return (
     <>
-      {isOpen && (
+      {isCartOpen && (
         <div
           className="fixed inset-0 bg-black/40 z-40 transition-opacity"
           onClick={onClose}
@@ -62,15 +108,15 @@ const CartDrawer = () => {
 
       <div
         className={`fixed top-0 right-0 w-full max-w-sm h-screen bg-surface-container-lowest z-[60] shadow-level-2 transform transition-transform duration-300 flex flex-col ${
-          isOpen ? 'translate-x-0' : 'translate-x-full'
+          isCartOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
         <div className="flex justify-between items-center px-6 py-5 border-b border-outline-variant bg-primary shrink-0">
           <div className="flex items-center gap-3">
             {step === 'payment' && (
-              <button 
+              <button
                 type="button"
-                onClick={() => setStep('cart')} 
+                onClick={() => setStep('cart')}
                 className="text-white/60 hover:text-white transition-colors p-1 -ml-1 cursor-pointer"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
@@ -105,7 +151,7 @@ const CartDrawer = () => {
                 </div>
                 <p className="font-display font-bold text-lg text-on-surface mt-5 tracking-tight">Your cart is empty</p>
                 <p className="font-body text-sm text-on-surface-variant mt-2 max-w-[240px] font-medium">Add produce from the browse page and it will appear here instantly.</p>
-                <Button variant="primary" size="sm" className="mt-6" onClick={onBrowseProducts}>Browse Products</Button>
+                <Button variant="primary" size="sm" className="mt-6" onClick={() => { setIsCartOpen(false); navigate('/dashboard/customer/browse'); }}>Browse Products</Button>
               </div>
             ) : (
               items.map((item) => (
@@ -123,7 +169,10 @@ const CartDrawer = () => {
                       <span className="font-body text-xs font-bold text-on-surface min-w-[1.5rem] text-center leading-none transition-all duration-300">{item.quantity}</span>
                       <button onClick={() => onIncreaseQuantity(item.id)} className="text-secondary-container hover:text-primary font-bold text-sm w-7 h-7 flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-secondary-container leading-none cursor-pointer" aria-label={`Increase quantity of ${item.name}`}>+</button>
                     </div>
-                    <button onClick={() => onRemoveItem(item.id)} aria-label={`Remove ${item.name}`} className="text-on-surface-variant hover:text-error text-xs font-body font-bold transition-colors mt-0.5 flex items-center gap-1 focus-visible:ring-2 rounded-sm outline-none px-1 cursor-pointer">
+                    <button onClick={() => {
+                      removeCartItem(item.id);
+                      showToast(`${item.name} removed from your cart.`, 'warning');
+                    }} aria-label={`Remove ${item.name}`} className="text-on-surface-variant hover:text-error text-xs font-body font-bold transition-colors mt-0.5 flex items-center gap-1 focus-visible:ring-2 rounded-sm outline-none px-1 cursor-pointer">
                       <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                       Remove
                     </button>
@@ -135,25 +184,30 @@ const CartDrawer = () => {
             <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4 duration-300">
               <section className="text-left">
                 <h3 className="font-body font-bold text-xs text-on-surface-variant uppercase tracking-widest mb-3">Delivery Address</h3>
-                <div className="bg-surface-container-low rounded-xl p-4 border border-outline-variant/30 flex items-start gap-3">
-                  <svg className="w-5 h-5 text-primary shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                  <div>
-                    <p className="font-body font-bold text-sm text-on-surface">Home Address</p>
-                    <p className="font-body text-xs text-on-surface-variant mt-1 leading-relaxed">14 Admiralty Way, Lekki Phase 1, Lagos State</p>
+                  <div className="bg-surface-container-low rounded-xl p-4 border border-outline-variant/30 flex items-start gap-3">
+                    <svg className="w-5 h-5 text-primary shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    <div className="flex-1">
+                      <p className="font-body font-bold text-sm text-on-surface mb-1">Delivery Address</p>
+                      <textarea
+                        value={deliveryAddress}
+                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                        rows={2}
+                        className="w-full text-xs text-on-surface-variant bg-transparent border border-outline-variant/30 rounded-lg p-2 resize-none focus:outline-none focus:ring-2 focus:ring-secondary-container font-body"
+                        placeholder="Enter your delivery address"
+                      />
+                    </div>
                   </div>
-                </div>
               </section>
 
-              {/* Delivery Options Selection */}
               <section className="text-left">
                 <h3 className="font-body font-bold text-xs text-on-surface-variant uppercase tracking-widest mb-3">Delivery Options</h3>
                 <div className="flex flex-col gap-2">
-                  <button 
+                  <button
                     type="button"
                     onClick={() => setDeliveryType('standard')}
                     className={`p-3 rounded-xl border flex items-center justify-between transition-colors cursor-pointer w-full ${
-                      deliveryType === 'standard' 
-                        ? 'border-primary bg-primary/5 text-primary' 
+                      deliveryType === 'standard'
+                        ? 'border-primary bg-primary/5 text-primary'
                         : 'border-outline-variant/50 bg-white hover:border-primary text-on-surface'
                     }`}
                   >
@@ -163,12 +217,12 @@ const CartDrawer = () => {
                     </div>
                     <span className="font-display font-bold text-sm">₦850</span>
                   </button>
-                  <button 
+                  <button
                     type="button"
                     onClick={() => setDeliveryType('express')}
                     className={`p-3 rounded-xl border flex items-center justify-between transition-colors cursor-pointer w-full ${
-                      deliveryType === 'express' 
-                        ? 'border-primary bg-primary/5 text-primary' 
+                      deliveryType === 'express'
+                        ? 'border-primary bg-primary/5 text-primary'
                         : 'border-outline-variant/50 bg-white hover:border-primary text-on-surface'
                     }`}
                   >
@@ -219,8 +273,8 @@ const CartDrawer = () => {
               {formatCurrency(step === 'cart' ? subtotal : grandTotal)}
             </span>
           </div>
-          <Button variant="primary" size="lg" className="w-full active:scale-95 transition-transform duration-100 font-bold" onClick={handleCheckoutClick} disabled={items.length === 0}>
-            {step === 'cart' ? `Checkout · ${formatCurrency(subtotal)}` : `Confirm & Pay · ${formatCurrency(grandTotal)}`}
+          <Button variant="primary" size="lg" className="w-full active:scale-95 transition-transform duration-100 font-bold" onClick={handleCheckoutClick} disabled={items.length === 0 || checkoutLoading}>
+            {checkoutLoading ? 'Processing...' : step === 'cart' ? `Checkout · ${formatCurrency(subtotal)}` : `Confirm & Pay · ${formatCurrency(grandTotal)}`}
           </Button>
           <p className="font-body text-xs text-on-surface-variant font-medium text-center mt-3">
             {step === 'cart' ? 'Delivery calculated at next step' : 'Secure payment via Market Wallet'}

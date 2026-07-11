@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
 import Button from '../../ui/Button';
+import Skeleton from '../../ui/Skeleton';
+import EmptyState from '../../ui/EmptyState';
+import ErrorState from '../../ui/ErrorState';
+import useUIStore from '../../../stores/useUIStore';
 import { formatCurrency } from '../../../utils/format';
 
 const renderBadge = (status) => {
@@ -18,7 +22,8 @@ const renderBadge = (status) => {
   );
 };
 
-const AdminOrdersTab = ({ orders, trackingOrder, setTrackingOrder, onResolveDispute, onIssueRefund }) => {
+const AdminOrdersTab = ({ orders, trackingOrder, setTrackingOrder, onResolveDispute, onIssueRefund, loading = false, fetchError = null, onRetry }) => {
+  const showToast = useUIStore((s) => s.showToast);
   const [resolvingDispute, setResolvingDispute] = useState(null);
   const [outcome, setOutcome] = useState('payout'); // 'payout' or 'refund'
   const [notes, setNotes] = useState('');
@@ -29,6 +34,7 @@ const AdminOrdersTab = ({ orders, trackingOrder, setTrackingOrder, onResolveDisp
     setOutcome('payout');
     setNotes('');
     setError('');
+    showToast('Opening dispute resolution for ' + order.id, 'info');
   };
 
   const handleResolveSubmit = (e) => {
@@ -44,6 +50,34 @@ const AdminOrdersTab = ({ orders, trackingOrder, setTrackingOrder, onResolveDisp
     onResolveDispute(resolvingDispute.id, outcome, notes);
     setResolvingDispute(null);
   };
+
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Operations & Order Fulfillment</h3>
+        <div className="flex flex-col gap-4">
+          <Skeleton variant="order-row" count={5} />
+        </div>
+      </div>
+    );
+  }
+
+  if (fetchError) {
+    return (
+      <div className="animate-in fade-in duration-200">
+        <ErrorState variant="server" title="Failed to load orders" message={fetchError} onRetry={onRetry} />
+      </div>
+    );
+  }
+
+  if (orders.length === 0) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Operations & Order Fulfillment</h3>
+        <EmptyState icon="📋" title="No orders found" message="No orders match current filters." />
+      </div>
+    );
+  }
 
   return (
     <>

@@ -2,20 +2,20 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import ToastNotification from '../components/dashboard/ToastNotification';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import useUIStore from '../stores/useUIStore';
 
 const ForgotPassword = () => {
   useDocumentTitle('Reset Password');
+  const showToast = useUIStore((s) => s.showToast);
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const [toast, setToast] = useState(null);
 
   const handleSubmit = (event) => {
     event.preventDefault();
     if (!email) return;
     setSubmitted(true);
-    setToast({ message: `Reset link sent to ${email}`, variant: 'success' });
+    showToast(`Reset link sent to ${email}`, 'success');
   };
 
   return (
@@ -82,7 +82,6 @@ const ForgotPassword = () => {
           Remembered your password? <Link to="/login" className="text-primary font-bold hover:underline">Log in</Link>
         </p>
       </motion.div>
-      {toast && <ToastNotification message={toast.message} variant={toast.variant} onClose={() => setToast(null)} />}
     </div>
   );
 };

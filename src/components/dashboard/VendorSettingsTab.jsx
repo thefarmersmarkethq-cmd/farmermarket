@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
 import Button from '../ui/Button';
+import ErrorState from '../ui/ErrorState';
 
 const VendorSettingsTab = ({
   vendorProfile,
   businessInfo,
   bankDetails,
   onSaveSettings,
-  showToast
+  showToast,
+  error = null,
 }) => {
+  const [saving, setSaving] = useState(false);
+
   // Local states
   const [farmName, setFarmName] = useState(businessInfo?.farmName || 'Green Field Farms');
   const [hub, setHub] = useState(businessInfo?.hub || 'Lagos Central Hub, Ikeja');
@@ -21,15 +25,31 @@ const VendorSettingsTab = ({
   const [displayName, setDisplayName] = useState(vendorProfile?.displayName || 'Farmer Adebayo');
   const [bio, setBio] = useState(vendorProfile?.bio || 'Harvesting fresh crops since 2012. Supporting urban families with healthy organic grains and tubers.');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const updatedSettings = {
-      vendorProfile: { fullName, displayName, bio },
-      businessInfo: { farmName, hub, cutoff },
-      bankDetails: { bankName, accountNumber, accountName }
-    };
-    onSaveSettings(updatedSettings);
+    setSaving(true);
+    showToast('Saving settings...', 'info');
+    try {
+      const updatedSettings = {
+        vendorProfile: { fullName, displayName, bio },
+        businessInfo: { farmName, hub, cutoff },
+        bankDetails: { bankName, accountNumber, accountName }
+      };
+      await onSaveSettings(updatedSettings);
+    } catch (err) {
+      showToast('Failed to save settings.', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-300 text-left">
+        <ErrorState variant="server" title="Settings error" message={error} />
+      </div>
+    );
+  }
 
   return (
     <div className="animate-in fade-in duration-300 text-left">
@@ -157,8 +177,9 @@ const VendorSettingsTab = ({
               variant="primary" 
               size="lg" 
               className="w-full font-bold cursor-pointer"
+              disabled={saving}
             >
-              Save Settings
+              {saving ? 'Saving...' : 'Save Settings'}
             </Button>
           </section>
         </div>

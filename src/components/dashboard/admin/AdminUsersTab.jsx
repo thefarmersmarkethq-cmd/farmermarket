@@ -1,5 +1,8 @@
 import React from 'react';
 import Button from '../../ui/Button';
+import Skeleton from '../../ui/Skeleton';
+import EmptyState from '../../ui/EmptyState';
+import ErrorState from '../../ui/ErrorState';
 
 const renderBadge = (status) => {
   let classes = '';
@@ -13,7 +16,36 @@ const renderBadge = (status) => {
   );
 };
 
-const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowToast }) => (
+const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowToast, onInviteUser, loading = false, error = null, onRetry }) => {
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Active User Registry</h3>
+        <div className="flex flex-col gap-4">
+          <Skeleton variant="order-row" count={5} />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-200">
+        <ErrorState variant="server" title="Failed to load users" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
+
+  if (users.length === 0) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
+        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Active User Registry</h3>
+        <EmptyState icon="👥" title="No users found" />
+      </div>
+    );
+  }
+
+  return (
   <>
     <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
       <div className="flex justify-between items-center mb-6">
@@ -21,7 +53,7 @@ const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowT
           <h3 className="font-display font-bold text-xl text-on-surface tracking-tight">Active User Registry</h3>
           <p className="font-body text-xs text-on-surface-variant font-medium mt-1">Configure global user levels, roles, and administrative operator keys.</p>
         </div>
-        <Button variant="ghost" size="sm" className="!px-4 font-bold border border-outline-variant/30" onClick={() => onShowToast('Team invitation triggered.', 'success')}>
+        <Button variant="ghost" size="sm" className="!px-4 font-bold border border-outline-variant/30" onClick={onInviteUser}>
           + Add Operator
         </Button>
       </div>
@@ -42,8 +74,8 @@ const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowT
               <span>Scope: <strong className="text-on-surface font-semibold">{u.permissions}</strong></span>
             </div>
             <div className="flex justify-end border-t border-outline-variant/10 pt-3 mt-1">
-              <button onClick={() => setEditingUser(u)} className="font-body text-xs text-primary font-bold hover:underline cursor-pointer">Edit Scope</button>
-            </div>
+                <button onClick={() => { setEditingUser(u); onShowToast('Opening scope editor.', 'info'); }} className="font-body text-xs text-primary font-bold hover:underline cursor-pointer">Edit Scope</button>
+              </div>
           </div>
         ))}
       </div>
@@ -73,7 +105,7 @@ const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowT
                 <td className="py-4 font-semibold text-on-surface-variant text-xs">{u.permissions}</td>
                 <td className="py-4">{renderBadge(u.status)}</td>
                 <td className="py-4 text-right">
-                  <button onClick={() => setEditingUser(u)} className="font-body text-xs text-primary font-bold hover:underline cursor-pointer">Edit Scope</button>
+                  <button onClick={() => { setEditingUser(u); onShowToast('Opening scope editor.', 'info'); }} className="font-body text-xs text-primary font-bold hover:underline cursor-pointer">Edit Scope</button>
                 </td>
               </tr>
             ))}
@@ -140,6 +172,7 @@ const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowT
       </div>
     )}
   </>
-);
-
+  );
+};
+ 
 export default AdminUsersTab;

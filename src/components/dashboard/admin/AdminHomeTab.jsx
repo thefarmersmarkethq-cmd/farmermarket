@@ -1,29 +1,60 @@
 import React from 'react';
 import Button from '../../ui/Button';
+import Skeleton from '../../ui/Skeleton';
+import ErrorState from '../../ui/ErrorState';
 import { formatCurrency } from '../../../utils/format';
 
-const AdminHomeTab = ({ orders, vendors, users, platformFees, signupBonus, farmerRewardsRate, onNavigate }) => {
-  const totalSales = orders
-    .filter((o) => o.status === 'Delivered' || o.status === 'In Transit')
-    .reduce((sum, o) => sum + o.totalValue, 0);
+const AdminHomeTab = ({ orders, vendors, users, platformFees, signupBonus, farmerRewardsRate, kpiData, onNavigate, loading = false, error = null, onRetry }) => {
+  // Use KPI data from API if available, otherwise derive from props
+  const totalSales = kpiData?.revenue?.gmv_kobo
+    ? kpiData.revenue.gmv_kobo / 100
+    : orders
+        .filter((o) => o.status === 'Delivered' || o.status === 'In Transit')
+        .reduce((sum, o) => sum + (o.totalValue || o.total_kobo || 0), 0);
+
+  const totalOrders = kpiData?.orders?.total || orders.length;
+  const activeVendors = kpiData?.vendors?.active || vendors.filter((v) => v.status === 'Active').length;
+  const pendingVendors = kpiData?.vendors?.pending_approval || vendors.filter((v) => v.status === 'Pending Approval').length;
+  const totalCustomers = kpiData?.customers?.total || users.filter((u) => u.role === 'customer').length;
 
   const systemUptime = '99.98%';
   const gatewayLatency = '12ms';
+
+  if (loading) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left">
+        <Skeleton variant="stats-grid" count={4} />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mt-8">
+          <div className="lg:col-span-2 flex flex-col gap-6">
+            <Skeleton variant="order-row" count={3} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="animate-in fade-in duration-200 text-left">
+        <ErrorState variant="server" title="Failed to load dashboard" message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
 
   return (
     <div className="animate-in fade-in duration-200 text-left">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         {[
-          { label: 'System Turnover', value: formatCurrency(totalSales), diff: '+12% this week' },
-          { label: 'Total Orders Feed', value: `${orders.length} orders`, diff: 'Fulfillment running' },
+          { label: 'System Turnover', value: formatCurrency(totalSales), diff: 'GMV (Gross Merchandise Value)' },
+          { label: 'Total Orders Feed', value: `${totalOrders} orders`, diff: 'Fulfillment running' },
           {
             label: 'Vendor Partnerships',
-            value: `${vendors.filter((v) => v.status === 'Active').length} active`,
-            diff: `${vendors.filter((v) => v.status === 'Pending Approval').length} pending approval`,
+            value: `${activeVendors} active`,
+            diff: `${pendingVendors} pending approval`,
           },
           {
             label: 'Platform Consumers',
-            value: `${users.filter((u) => u.role === 'customer').length} registered`,
+            value: `${totalCustomers} registered`,
             diff: 'Active wallets',
           },
         ].map((stat) => (

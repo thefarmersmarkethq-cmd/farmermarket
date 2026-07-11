@@ -63,10 +63,15 @@ const verifyEnvelope = (envelope) => {
 
 /**
  * Write a new authenticated session.
+ * Stores both the user data and the JWT access token.
  * @param {{ email: string, role: 'customer' | 'vendor' | 'admin', name?: string }} userData
+ * @param {string} [token] - JWT access token from backend
  */
-export const setSession = (userData) => {
+export const setSession = (userData, token) => {
   const payload = { ...userData, isAuthenticated: true };
+  if (token) {
+    payload.token = token;
+  }
   const envelope = signPayload(payload);
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify(envelope));
@@ -79,7 +84,7 @@ export const setSession = (userData) => {
  * Read and verify the current session.
  * Returns the session object if valid and authenticated,
  * or a default unauthenticated object if tampered / missing.
- * @returns {{ isAuthenticated: boolean, role: string | null, email: string }}
+ * @returns {{ isAuthenticated: boolean, role: string | null, email: string, token?: string }}
  */
 export const getSession = () => {
   const DEFAULT = { isAuthenticated: false, role: null, email: '' };
@@ -92,6 +97,41 @@ export const getSession = () => {
     return payload;
   } catch {
     return DEFAULT;
+  }
+};
+
+/**
+ * Get the JWT access token from the current session.
+ * @returns {string | null}
+ */
+export const getToken = () => {
+  const session = getSession();
+  return session.isAuthenticated ? (session.token || null) : null;
+};
+
+/**
+ * Set only the JWT token on an existing session.
+ * @param {string} token
+ */
+export const setToken = (token) => {
+  const session = getSession();
+  if (session.isAuthenticated) {
+    setSession(
+      { email: session.email, role: session.role, name: session.name },
+      token
+    );
+  }
+};
+
+/**
+ * Remove the JWT token from the session (but keep the session).
+ */
+export const removeToken = () => {
+  const session = getSession();
+  if (session.isAuthenticated) {
+    setSession(
+      { email: session.email, role: session.role, name: session.name }
+    );
   }
 };
 

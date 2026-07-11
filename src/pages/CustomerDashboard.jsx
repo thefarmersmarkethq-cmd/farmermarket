@@ -1,32 +1,55 @@
-import React from 'react';
-import Sidebar from '../components/dashboard/Sidebar';
-import DashNavbar from '../components/dashboard/DashNavbar';
-import BottomNav from '../components/dashboard/BottomNav';
+import React, { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import DashboardLayout from '../components/dashboard/DashboardLayout';
 import CartDrawer from '../components/dashboard/CartDrawer';
-import ToastNotification from '../components/dashboard/ToastNotification';
 import ProductDetailsModal from '../components/dashboard/ProductDetailsModal';
 import HomeTab from '../components/dashboard/HomeTab';
 import BrowseTab from '../components/dashboard/BrowseTab';
 import OrdersTab from '../components/dashboard/OrdersTab';
 import WishlistTab from '../components/dashboard/WishlistTab';
 import AccountTab from '../components/dashboard/AccountTab';
-import { useCustomer } from '../context/CustomerContext';
+import useProductStore from '../stores/useProductStore';
+import useOrderStore from '../stores/useOrderStore';
+import useWalletStore from '../stores/useWalletStore';
+import useUIStore from '../stores/useUIStore';
+import useAuthStore from '../stores/useAuthStore';
+import { Icons } from '../components/ui/Icons';
+
+const CUSTOMER_DASHBOARD_BASE = '/dashboard/customer';
+const TABS = [
+  { id: 'home', label: 'Home', slug: '', icon: Icons.Chart },
+  { id: 'browse', label: 'Marketplace', slug: 'browse', icon: Icons.Store },
+  { id: 'orders', label: 'My Orders', slug: 'orders', icon: Icons.Truck },
+  { id: 'wishlist', label: 'Saved Items', slug: 'wishlist', icon: Icons.Heart },
+  { id: 'account', label: 'Settings', slug: 'account', icon: Icons.Settings },
+];
+
+const getTabFromPath = (pathname) => {
+  if (pathname === CUSTOMER_DASHBOARD_BASE || pathname === `${CUSTOMER_DASHBOARD_BASE}/`) return 'home';
+  const prefix = `${CUSTOMER_DASHBOARD_BASE}/`;
+  if (!pathname.startsWith(prefix)) return null;
+  const slug = pathname.slice(prefix.length);
+  return TABS.find((t) => t.slug === slug)?.id ?? null;
+};
+
+const getPathForTab = (tabId) => {
+  const tab = TABS.find((t) => t.id === tabId);
+  return tab ? (tab.slug ? `${CUSTOMER_DASHBOARD_BASE}/${tab.slug}` : CUSTOMER_DASHBOARD_BASE) : null;
+};
 
 const CustomerDashboard = () => {
-  const {
-    activeTab,
-    isCollapsed,
-    setIsCollapsed,
-    isCartOpen,
-    setIsCartOpen,
-    toast,
-    setToast,
-    showContent,
-    cartCount,
-    notifications,
-    handleMarkNotificationsAllRead,
-    handleTabChange,
-  } = useCustomer();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const fetchProducts = useProductStore((s) => s.fetchProducts);
+  const fetchCustomerOrders = useOrderStore((s) => s.fetchCustomerOrders);
+  const fetchWalletData = useWalletStore((s) => s.fetchWalletData);
+  const setLoading = useUIStore((s) => s.setLoading);
+  const loading = useUIStore((s) => s.loading);
+  const logoutAction = useAuthStore((s) => s.logout);
+
+  const activeTab = getTabFromPath(location.pathname);
 
   const currentPageTitle = {
     home: 'Home',
@@ -36,42 +59,73 @@ const CustomerDashboard = () => {
     account: 'Settings',
   }[activeTab || 'home'];
 
+  // Fetch customer data on mount
+  useEffect(() => {
+    setLoading(true);
+    Promise.all([
+      fetchProducts(),
+      fetchCustomerOrders(),
+      fetchWalletData(),
+    ]).finally(() => setLoading(false));
+  }, [fetchProducts, fetchCustomerOrders, fetchWalletData, setLoading]);
+
+  // Handle tab changes via URL
+  useEffect(() => {
+    if (!activeTab) {
+      navigate(CUSTOMER_DASHBOARD_BASE, { replace: true });
+      return;
+    }
+  }, [activeTab, navigate]);
+
+  const handleTabChange = (tabId) => {
+    const path = getPathForTab(tabId);
+    if (!path || path === location.pathname) return;
+    navigate(path);
+  };
+
+  const handleLogout = async () => {
+    await logoutAction();
+    navigate('/login');
+  };
+
+  const tabComponents = {
+    home: <HomeTab onNavigate={handleTabChange} />,
+    browse: <BrowseTab onNavigate={handleTabChange} />,
+    orders: <OrdersTab onNavigate={handleTabChange} />,
+    wishlist: <WishlistTab onNavigate={handleTabChange} />,
+    account: <AccountTab />,
+  };
+
   return (
-    <div className="bg-background min-h-screen pb-20 md:pb-0">
-      <Sidebar 
-        activeTab={activeTab} 
-        onChangeTab={handleTabChange} 
-        isCollapsed={isCollapsed} 
-        onToggle={() => setIsCollapsed(!isCollapsed)} 
-      />
-      <DashNavbar
+    <>
+      <DashboardLayout
+        role="customer"
+        activeTab={activeTab || 'home'}
+        onTabChange={handleTabChange}
+        onLogout={handleLogout}
+        tabs={TABS}
         title={currentPageTitle}
-        cartCount={cartCount}
-        isCollapsed={isCollapsed}
-        onOpenCart={() => setIsCartOpen(true)}
-        notifications={notifications}
-        onMarkAllRead={handleMarkNotificationsAllRead}
-        onSearch={() => {
-          handleTabChange('browse');
-        }}
-      />
-      
+        loading={loading}
+        sidebarFooter="Customer Panel"
+        avatarInitials="CU"
+        mobileNavId="customer-mobile-nav"
+      >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab || 'home'}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.15 }}
+          >
+            {tabComponents[activeTab] || tabComponents.home}
+          </motion.div>
+        </AnimatePresence>
+      </DashboardLayout>
+
       <CartDrawer />
-
-      <main className={`transition-all duration-300 ${isCollapsed ? 'ml-0 md:ml-20' : 'ml-0 md:ml-64'} px-4 py-6 md:px-6 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-8`}>
-        <div className={`transition-opacity duration-200 ${showContent ? 'opacity-100' : 'opacity-0'}`}>
-          {activeTab === 'home' && <HomeTab />}
-          {activeTab === 'browse' && <BrowseTab />}
-          {activeTab === 'orders' && <OrdersTab />}
-          {activeTab === 'wishlist' && <WishlistTab />}
-          {activeTab === 'account' && <AccountTab />}
-        </div>
-      </main>
-
       <ProductDetailsModal />
-      <BottomNav activeTab={activeTab || 'home'} onChangeTab={handleTabChange} role="customer" />
-      {toast && <ToastNotification message={toast.message} variant={toast.variant} onClose={() => setToast(null)} />}
-    </div>
+    </>
   );
 };
 

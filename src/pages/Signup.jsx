@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import api from '../services/api';
 
 const Signup = () => {
   useDocumentTitle('Sign Up');
@@ -14,12 +15,38 @@ const Signup = () => {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     if (!email || !firstName || !lastName || !password) return;
-    // Redirect to OTP verification with user details
-    navigate('/otp-verification', { state: { email, role } });
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const apiRole = role === 'farmer' ? 'vendor' : 'customer';
+      const res = await api.auth.register({
+        email,
+        password,
+        full_name: `${firstName} ${lastName}`,
+        role: apiRole,
+      });
+
+      // Navigate to OTP verification
+      navigate('/otp-verification', {
+        state: {
+          email,
+          role: apiRole,
+          message: 'Account created successfully. Enter the 4-digit code sent to your email.',
+        },
+      });
+    } catch (err) {
+      setError(err.detail || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -117,12 +144,16 @@ const Signup = () => {
             />
           </div>
 
+          {error && (
+            <p className="text-error font-body text-xs font-bold text-center mt-1">{error}</p>
+          )}
+
           <p className="font-body text-xs text-on-surface-variant font-medium leading-relaxed mt-2 italic px-2">
             By signing up, you agree to our <span className="text-primary font-bold underline cursor-pointer">Terms</span> and that you are located in Nigeria.
           </p>
 
-          <Button type="submit" variant="primary" size="lg" className="w-full mt-4 font-bold">
-            Create Account
+          <Button type="submit" variant="primary" size="lg" className="w-full mt-4 font-bold" disabled={loading}>
+            {loading ? 'Creating Account...' : 'Create Account'}
           </Button>
         </form>
 
