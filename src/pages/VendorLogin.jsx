@@ -97,7 +97,10 @@ const VendorLogin = () => {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="font-body font-bold text-sm text-on-surface">Password</label>
+                <div className="flex justify-between items-center">
+                  <label className="font-body font-bold text-sm text-on-surface">Password</label>
+                  <Link to="/forgot-password" className="font-body text-xs text-primary font-bold hover:underline">Forgot?</Link>
+                </div>
                 <input 
                   type="password" 
                   required

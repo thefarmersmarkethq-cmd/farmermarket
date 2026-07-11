@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import { setSession } from '../utils/session';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import useUIStore from '../stores/useUIStore';
 import api from '../services/api';
@@ -66,16 +65,18 @@ const OtpVerification = () => {
     try {
       await api.auth.verifyOtp({ email, otp_code: code });
 
-      const sessionRole = role === 'farmer' ? 'vendor' : 'customer';
-      setSession({ role: sessionRole, email });
+      // Fix #5 — email is now verified; redirect to /login so the user
+      // gets a real JWT session. We no longer create a fake tokenless session.
+      // Vendors are told their account awaits admin approval.
+      const isVendor = role === 'vendor' || role === 'farmer';
+      const message = isVendor
+        ? 'Email verified! Your vendor account is pending admin approval. Log in once approved.'
+        : 'Email verified! You can now log in.';
 
-      if (sessionRole === 'vendor') {
-        navigate('/dashboard/vendor', { replace: true });
-      } else {
-        navigate('/dashboard/customer', { replace: true });
-      }
+      showToast('Email verified successfully!', 'success');
+      navigate('/login', { replace: true, state: { message } });
     } catch (err) {
-      const detail = err.response?.data?.detail || err.message || 'Verification failed.';
+      const detail = err.response?.data?.detail || err.detail || err.message || 'Verification failed.';
       setError(detail);
     } finally {
       setIsVerifying(false);

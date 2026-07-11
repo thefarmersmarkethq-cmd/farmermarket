@@ -95,7 +95,8 @@ const useAuthStore = create((set, get) => ({
    * @param {'customer'|'vendor'|'admin'} roleHint - expected role
    */
   login: async (credentials, roleHint = 'customer') => {
-    const res = await api.auth.login(credentials);
+    // Fix #2 — send expected_role so the backend rejects role mismatches
+    const res = await api.auth.login({ ...credentials, expected_role: roleHint });
     const userRole = res.user?.role || roleHint;
     const token = res.access_token;
     const email = res.user?.email || credentials.email;

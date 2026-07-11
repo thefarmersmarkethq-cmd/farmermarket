@@ -22,12 +22,18 @@ const Signup = () => {
     event.preventDefault();
     if (!email || !firstName || !lastName || !password) return;
 
+    // Fix #6 — validate password length before hitting the API
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+
     setLoading(true);
     setError('');
 
     try {
       const apiRole = role === 'farmer' ? 'vendor' : 'customer';
-      const res = await api.auth.register({
+      await api.auth.register({
         email,
         password,
         full_name: `${firstName} ${lastName}`,

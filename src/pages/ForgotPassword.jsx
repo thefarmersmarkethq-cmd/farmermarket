@@ -1,21 +1,39 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import useUIStore from '../stores/useUIStore';
+import api from '../services/api';
 
 const ForgotPassword = () => {
   useDocumentTitle('Reset Password');
+  const navigate = useNavigate();
   const showToast = useUIStore((s) => s.showToast);
   const [email, setEmail] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     if (!email) return;
-    setSubmitted(true);
-    showToast(`Reset link sent to ${email}`, 'success');
+
+    setIsLoading(true);
+    setError('');
+
+    try {
+      await api.auth.forgotPassword({ email });
+      showToast('Reset code sent! Check your inbox.', 'success');
+      navigate('/reset-password', { state: { email } });
+    } catch (err) {
+      // The backend always returns 200 for security, so this only fires
+      // on real network/server errors.
+      const detail =
+        err.detail || err.message || 'Something went wrong. Please try again.';
+      setError(detail);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -35,51 +53,45 @@ const ForgotPassword = () => {
             <span className="font-display font-bold text-primary text-2xl tracking-tight">Farmers</span>
             <span className="font-display font-bold text-secondary-container text-2xl tracking-tight ml-1">Market</span>
           </Link>
-          <h1 className="font-display font-bold text-3xl text-on-surface tracking-tight">Reset Password</h1>
-          <p className="font-body text-on-surface-variant mt-2 font-medium">We'll send you instructions to reset your password.</p>
+          <h1 className="font-display font-bold text-3xl text-on-surface tracking-tight">Forgot Password?</h1>
+          <p className="font-body text-on-surface-variant mt-2 font-medium">
+            Enter your email and we'll send you a 6-digit reset code.
+          </p>
         </div>
 
-        {!submitted ? (
-          <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
-            <div className="flex flex-col gap-1.5">
-              <label className="font-body font-bold text-sm text-on-surface">Email Address</label>
-              <input
-                type="email"
-                required
-                placeholder="amara@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50"
-              />
-            </div>
+        <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+          <div className="flex flex-col gap-1.5">
+            <label className="font-body font-bold text-sm text-on-surface">Email Address</label>
+            <input
+              type="email"
+              id="forgot-password-email"
+              required
+              placeholder="amara@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={isLoading}
+              className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50 disabled:opacity-60"
+            />
+          </div>
 
-            <Button type="submit" variant="primary" size="lg" className="w-full mt-4 font-bold">
-              Send Reset Link
-            </Button>
-          </form>
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="text-center py-4"
+          {error && (
+            <p className="text-error font-body text-xs font-bold text-center animate-pulse">{error}</p>
+          )}
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            className="w-full mt-4 font-bold"
+            disabled={isLoading}
           >
-            <div className="w-16 h-16 bg-secondary-container/20 text-primary rounded-full flex items-center justify-center mx-auto mb-6">
-              <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-            </div>
-            <p className="font-body font-bold text-lg text-on-surface">Check your email</p>
-            <p className="font-body text-sm text-on-surface-variant mt-2 mb-8 leading-relaxed">
-              We've sent a simulated password reset link to <strong className="text-on-surface">{email}</strong>.
-            </p>
-            <Button variant="ghost" size="md" href="/login" className="w-full font-bold">
-              Back to Sign In
-            </Button>
-          </motion.div>
-        )}
+            {isLoading ? 'Sending Code...' : 'Send Reset Code'}
+          </Button>
+        </form>
 
         <p className="font-body text-sm text-on-surface-variant font-medium text-center mt-10">
-          Remembered your password? <Link to="/login" className="text-primary font-bold hover:underline">Log in</Link>
+          Remembered your password?{' '}
+          <Link to="/login" className="text-primary font-bold hover:underline">Log in</Link>
         </p>
       </motion.div>
     </div>

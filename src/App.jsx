@@ -29,6 +29,7 @@ const Signup = React.lazy(() => import('./pages/Signup'));
 const Unauthorised = React.lazy(() => import('./pages/Unauthorised'));
 const ForgotPassword = React.lazy(() => import('./pages/ForgotPassword'));
 const OtpVerification = React.lazy(() => import('./pages/OtpVerification'));
+const ResetPassword = React.lazy(() => import('./pages/ResetPassword'));
 const NotFound = React.lazy(() => import('./pages/NotFound'));
 const About = React.lazy(() => import('./pages/About'));
 const Contact = React.lazy(() => import('./pages/Contact'));
@@ -149,6 +150,7 @@ function App() {
           <Route path="/admin-login" element={<AdminLogin />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/otp-verification" element={<OtpVerification />} />
           <Route
             path="/about"

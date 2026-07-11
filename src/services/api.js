@@ -301,6 +301,18 @@ const api = {
      * @param {{ email: string, otp_code: string }} payload
      */
     verifyOtp: (payload) => request('/auth/verify-otp', { method: 'POST', body: payload }),
+
+    /**
+     * Initiate a password reset by sending a 6-digit OTP to the user's email.
+     * @param {{ email: string }} payload
+     */
+    forgotPassword: (payload) => request('/auth/forgot-password', { method: 'POST', body: payload }),
+
+    /**
+     * Reset the user's password using the OTP received by email.
+     * @param {{ email: string, otp_code: string, new_password: string }} payload
+     */
+    resetPassword: (payload) => request('/auth/reset-password', { method: 'POST', body: payload }),
   },
 
   // ─────────────── Products ───────────────
