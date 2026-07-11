@@ -2,6 +2,28 @@ import { create } from 'zustand';
 import { generateId } from '../utils/format';
 import api from '../services/api';
 
+const mapProduct = (pr) => {
+  if (!pr) return null;
+  const data = pr.data ? pr.data : pr;
+  return {
+    id: data.id,
+    name: data.name,
+    category: data.category,
+    priceValue: data.price ? Math.round(data.price / 100) : 0,
+    priceKobo: data.price || 0,
+    price: data.price ? `\u20a6${(data.price / 100).toLocaleString(undefined, {minimumFractionDigits: 2})}` : '\u20a60.00',
+    stock: data.stock || 0,
+    location: data.origin || '',
+    description: data.description || '',
+    image: data.image_url || '/product_rice.png',
+    img: data.image_url || '/product_rice.png',
+    inSeason: true,
+    status: Number(data.stock) === 0 ? 'Out of Stock' : Number(data.stock) < 50 ? 'Low Stock' : 'Active',
+    origin: data.origin || '',
+    image_url: data.image_url || '',
+  };
+};
+
 const useVendorStore = create((set, get) => ({
   // ── Data ───────────────────────────────────────────────────────────────
   products: [],
@@ -48,23 +70,7 @@ const useVendorStore = create((set, get) => ({
         if (productsRes.status === 'fulfilled' && Array.isArray(productsRes.value)) {
           updates.products = productsRes.value
             .filter((pr) => pr.vendor_id === p.id)
-            .map((pr) => ({
-              id: pr.id,
-              name: pr.name,
-              category: pr.category,
-              priceValue: pr.price ? Math.round(pr.price / 100) : 0,
-              priceKobo: pr.price || 0,
-              price: pr.price ? `\u20a6${(pr.price / 100).toLocaleString(undefined, {minimumFractionDigits: 2})}` : '\u20a60.00',
-              stock: pr.stock || 0,
-              location: pr.origin || '',
-              description: pr.description || '',
-              image: pr.image_url || '/product_rice.png',
-              img: pr.image_url || '/product_rice.png',
-              inSeason: true,
-              status: Number(pr.stock) === 0 ? 'Out of Stock' : Number(pr.stock) < 50 ? 'Low Stock' : 'Active',
-              origin: pr.origin || '',
-              image_url: pr.image_url || '',
-            }));
+            .map(mapProduct);
         }
       }
 
@@ -141,7 +147,7 @@ const useVendorStore = create((set, get) => ({
         description: product.description,
         image_url: product.image_url || product.image,
       });
-      set((state) => ({ products: [res, ...state.products] }));
+      set((state) => ({ products: [mapProduct(res), ...state.products] }));
       return { ok: true, name: product.name };
     } catch (err) {
       return { ok: false, error: err.detail || 'Failed to create product.' };
@@ -160,7 +166,7 @@ const useVendorStore = create((set, get) => ({
         image_url: product.image_url || product.image,
       });
       set((state) => ({
-        products: state.products.map((p) => (p.id === product.id ? { ...p, ...res } : p)),
+        products: state.products.map((p) => (p.id === product.id ? mapProduct(res) : p)),
       }));
       return { ok: true, name: product.name };
     } catch (err) {
