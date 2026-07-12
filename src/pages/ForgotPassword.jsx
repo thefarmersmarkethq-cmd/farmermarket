@@ -13,6 +13,7 @@ const ForgotPassword = () => {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [devOtp, setDevOtp] = useState(''); // shown when email is disabled
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -22,9 +23,15 @@ const ForgotPassword = () => {
     setError('');
 
     try {
-      await api.auth.forgotPassword({ email });
-      showToast('Reset code sent! Check your inbox.', 'success');
-      navigate('/reset-password', { state: { email } });
+      const res = await api.auth.forgotPassword({ email });
+      if (res?.otp_code) {
+        // Email is disabled — backend returned OTP directly
+        setDevOtp(res.otp_code);
+        showToast('Email disabled. Your reset code is shown below.', 'success');
+      } else {
+        showToast('Reset code sent! Check your inbox.', 'success');
+        navigate('/reset-password', { state: { email } });
+      }
     } catch (err) {
       // The backend always returns 200 for security, so this only fires
       // on real network/server errors.
@@ -88,6 +95,30 @@ const ForgotPassword = () => {
             {isLoading ? 'Sending Code...' : 'Send Reset Code'}
           </Button>
         </form>
+
+
+        {devOtp && (
+          <div className="mt-6 p-5 bg-amber-50 border border-amber-200 rounded-2xl text-center">
+            <p className="font-body text-xs font-bold text-amber-700 uppercase tracking-widest mb-3">
+              ⚠️ Email Disabled — Your Reset Code
+            </p>
+            <p className="font-display font-black text-4xl tracking-[0.2em] text-on-surface mb-4">
+              {devOtp}
+            </p>
+            <p className="font-body text-xs text-amber-600 mb-4">
+              Copy this code — it expires in 15 minutes.
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              className="w-full font-bold"
+              onClick={() => navigate('/reset-password', { state: { email } })}
+            >
+              Proceed to Reset Password →
+            </Button>
+          </div>
+        )}
 
         <p className="font-body text-sm text-on-surface-variant font-medium text-center mt-10">
           Remembered your password?{' '}
