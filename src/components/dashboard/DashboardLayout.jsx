@@ -23,12 +23,13 @@
 import React from 'react';
 import BottomNav from './BottomNav';
 import useUIStore from '../../stores/useUIStore';
+import useCartStore from '../../stores/useCartStore';
 import { Icons } from '../ui/Icons';
 
 const DashboardLayout = ({
   role = 'admin',
-  activeTab,
   onTabChange,
+  activeTab,
   onLogout,
   tabs = [],
   title = 'Dashboard',
@@ -45,6 +46,10 @@ const DashboardLayout = ({
     mobileMenuOpen,
     closeMobileMenu,
   } = useUIStore();
+
+  const getCartCount = useCartStore((s) => s.getCartCount);
+  const setIsCartOpen = useCartStore((s) => s.setIsCartOpen);
+  const cartCount = getCartCount();
 
   return (
     <div className="bg-background min-h-screen pb-20 md:pb-0">
@@ -223,6 +228,20 @@ const DashboardLayout = ({
           </div>
 
           <div className="flex items-center gap-2 md:gap-4 relative z-10">
+            {role === 'customer' && (
+              <button
+                onClick={() => setIsCartOpen(true)}
+                className="relative p-2 text-white/70 hover:text-white transition-colors cursor-pointer rounded-full hover:bg-white/5 flex items-center justify-center min-h-[40px] min-w-[40px]"
+                aria-label="Open cart"
+              >
+                <Icons.Cart />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-error text-white text-[9px] font-bold rounded-full flex items-center justify-center shadow-sm">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+            )}
             <div className="w-8 h-8 rounded-full bg-secondary-container text-primary flex items-center justify-center font-display font-bold text-[10px] shadow-sm">
               {avatarInitials}
             </div>

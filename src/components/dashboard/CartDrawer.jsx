@@ -21,6 +21,7 @@ const CartDrawer = () => {
   const walletBalance = useWalletStore((s) => s.walletBalance);
   const refreshBalance = useWalletStore((s) => s.refreshBalance);
   const addTransaction = useWalletStore((s) => s.addTransaction);
+  const topUp = useWalletStore((s) => s.topUp);
   const showToast = useUIStore((s) => s.showToast);
 
   const items = cartItems;
@@ -34,12 +35,15 @@ const CartDrawer = () => {
   const [deliveryType, setDeliveryType] = useState('standard');
   const [deliveryAddress, setDeliveryAddress] = useState('14 Admiralty Way, Lekki Phase 1, Lagos State');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('wallet');
+  const [selectedDirectType, setSelectedDirectType] = useState('card');
 
   useEffect(() => {
     if (!isCartOpen) {
       const timer = setTimeout(() => {
         setStep('cart');
         setDeliveryType('standard');
+        setPaymentMethod('wallet');
       }, 300);
       return () => clearTimeout(timer);
     }
@@ -57,13 +61,24 @@ const CartDrawer = () => {
         showToast('Please enter a delivery address.', 'error');
         return;
       }
-      if ((walletBalance ?? 0) < grandTotal) {
-        showToast('Insufficient wallet balance. Please top up to complete your purchase.', 'error');
-        return;
-      }
 
       setCheckoutLoading(true);
       try {
+        if (paymentMethod === 'wallet') {
+          if ((walletBalance ?? 0) < grandTotal) {
+            showToast('Insufficient wallet balance. Please select Direct Card / Transfer or top up.', 'error');
+            setCheckoutLoading(false);
+            return;
+          }
+        } else {
+          // Direct Card / Transfer selected: auto top up by the full grandTotal
+          showToast('Processing direct payment...', 'info');
+          // Add a small 1s delay to simulate transaction verification
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          await topUp(grandTotal);
+          showToast(`Direct payment of ₦${grandTotal.toLocaleString()} processed successfully.`, 'success');
+        }
+
         const newOrder = await checkout(deliveryFee, deliveryAddress, deliveryType);
 
         // Refresh wallet balance
@@ -72,7 +87,7 @@ const CartDrawer = () => {
         // Add transaction
         addTransaction({
           id: `WTX-${Date.now()}`,
-          type: 'Payment',
+          type: paymentMethod === 'wallet' ? 'Payment' : 'Direct Payment',
           amount: -grandTotal,
           date: 'Just now',
           status: 'Success',
@@ -88,6 +103,7 @@ const CartDrawer = () => {
         setIsCartOpen(false);
         navigate('/dashboard/customer/orders');
         setStep('cart');
+        setPaymentMethod('wallet');
       } catch (err) {
         showToast(err.detail || 'Failed to place order.', 'error');
       } finally {
@@ -237,15 +253,126 @@ const CartDrawer = () => {
 
               <section className="text-left">
                 <h3 className="font-body font-bold text-xs text-on-surface-variant uppercase tracking-widest mb-3">Payment Method</h3>
-                <div className="flex flex-col gap-3">
-                   <div className="bg-primary text-white p-4 rounded-xl flex items-center justify-between border-2 border-primary shadow-level-1 w-full text-left">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded bg-white/10 flex items-center justify-center"><svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg></div>
-                        <p className="font-body font-bold text-sm tracking-tight">Market Wallet</p>
-                      </div>
-                      <div className="w-5 h-5 rounded-full border-4 border-secondary-container bg-primary"></div>
-                   </div>
+                <div className="flex flex-col gap-2">
+                   {/* Wallet Option */}
+                   <button
+                     type="button"
+                     onClick={() => setPaymentMethod('wallet')}
+                     className={`p-4 rounded-xl border flex items-center justify-between transition-colors cursor-pointer w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-secondary-container ${
+                       paymentMethod === 'wallet'
+                         ? 'border-primary bg-primary/5 text-primary shadow-sm'
+                         : 'border-outline-variant/50 bg-white hover:border-primary text-on-surface'
+                     }`}
+                   >
+                     <div className="flex items-center gap-3">
+                       <div className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 ${paymentMethod === 'wallet' ? 'bg-primary text-white' : 'bg-surface-container text-on-surface-variant'}`}>
+                         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                       </div>
+                       <div>
+                         <p className="font-body font-bold text-sm">Market Wallet</p>
+                         <p className="font-body text-xs text-on-surface-variant mt-0.5 font-medium">Balance: ₦{(walletBalance ?? 0).toLocaleString()}</p>
+                       </div>
+                     </div>
+                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${paymentMethod === 'wallet' ? 'border-primary' : 'border-outline-variant'}`}>
+                       {paymentMethod === 'wallet' && <div className="w-2.5 h-2.5 rounded-full bg-primary" />}
+                     </div>
+                   </button>
+
+                   {/* Direct Card / Bank Transfer Option */}
+                   <button
+                     type="button"
+                     onClick={() => setPaymentMethod('card_transfer')}
+                     className={`p-4 rounded-xl border flex items-center justify-between transition-colors cursor-pointer w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-secondary-container ${
+                       paymentMethod === 'card_transfer'
+                         ? 'border-primary bg-primary/5 text-primary shadow-sm'
+                         : 'border-outline-variant/50 bg-white hover:border-primary text-on-surface'
+                     }`}
+                   >
+                     <div className="flex items-center gap-3">
+                       <div className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 ${paymentMethod === 'card_transfer' ? 'bg-primary text-white' : 'bg-surface-container text-on-surface-variant'}`}>
+                         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="10" width="18" height="12" rx="2"></rect><path d="M7 10V5a5 5 0 0 1 10 0v5"></path></svg>
+                       </div>
+                       <div>
+                         <p className="font-body font-bold text-sm">Direct Card / Transfer</p>
+                         <p className="font-body text-xs text-on-surface-variant mt-0.5 font-medium">Pay instantly via card or bank transfer</p>
+                       </div>
+                     </div>
+                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${paymentMethod === 'card_transfer' ? 'border-primary' : 'border-outline-variant'}`}>
+                       {paymentMethod === 'card_transfer' && <div className="w-2.5 h-2.5 rounded-full bg-primary" />}
+                     </div>
+                   </button>
                 </div>
+
+                {paymentMethod === 'card_transfer' && (
+                  <div className="mt-3 p-4 bg-surface-container-low rounded-xl border border-outline-variant/30 flex flex-col gap-3 animate-in fade-in duration-200">
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDirectType('card')}
+                        className={`flex-1 py-2 px-3 rounded-lg border text-xs font-bold text-center cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary-container ${
+                          selectedDirectType === 'card'
+                            ? 'border-primary bg-primary/5 text-primary'
+                            : 'border-outline-variant text-on-surface-variant hover:border-outline hover:text-on-surface'
+                        }`}
+                      >
+                        Credit Card
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDirectType('transfer')}
+                        className={`flex-1 py-2 px-3 rounded-lg border text-xs font-bold text-center cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary-container ${
+                          selectedDirectType === 'transfer'
+                            ? 'border-primary bg-primary/5 text-primary'
+                            : 'border-outline-variant text-on-surface-variant hover:border-outline hover:text-on-surface'
+                        }`}
+                      >
+                        Bank Transfer
+                      </button>
+                    </div>
+
+                    {selectedDirectType === 'card' ? (
+                      <div className="flex flex-col gap-2">
+                        <input
+                          type="text"
+                          placeholder="Card Number (simulated)"
+                          className="w-full text-xs text-on-surface bg-white border border-outline-variant/50 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-secondary-container font-body"
+                          defaultValue="4000 1234 5678 9010"
+                        />
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            placeholder="MM/YY"
+                            className="w-1/2 text-xs text-on-surface bg-white border border-outline-variant/50 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-secondary-container font-body"
+                            defaultValue="12/28"
+                          />
+                          <input
+                            type="password"
+                            placeholder="CVV"
+                            className="w-1/2 text-xs text-on-surface bg-white border border-outline-variant/50 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-secondary-container font-body"
+                            defaultValue="123"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-on-surface-variant font-medium flex flex-col gap-1.5 p-2 bg-surface rounded-lg">
+                        <p className="font-bold text-on-surface">Transfer to local hub account:</p>
+                        <div className="flex justify-between">
+                          <span>Bank:</span>
+                          <span className="font-bold text-on-surface">Farmers Hub Bank</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Account:</span>
+                          <span className="font-bold text-on-surface font-mono">1023948576</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Name:</span>
+                          <span className="font-bold text-on-surface">Farmers Market Ltd.</span>
+                        </div>
+                        <p className="text-[10px] text-primary/80 mt-1 italic">Click 'Confirm & Pay' after transfer to verify payment.</p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
 
               <section className="bg-surface-container-low rounded-xl p-4 border border-outline-variant/30 text-left">

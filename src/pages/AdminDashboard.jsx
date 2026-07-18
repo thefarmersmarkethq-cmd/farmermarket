@@ -70,6 +70,9 @@ const AdminDashboard = () => {
   const [newCategory, setNewCategory] = useState('');
   const [trackingOrder, setTrackingOrder] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
+  // Bug 4 fix: invite email state (was hardcoded to operator@farmconnect.ng)
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [showInviteModal, setShowInviteModal] = useState(false);
 
   // --- Sub-tab State ---
   const [settingsTab, setSettingsTab] = useState('general');
@@ -96,7 +99,7 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     fetchAll();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fetchAll]); // fetchAll is a stable Zustand action reference
 
   const handleTabChange = (tabId) => {
     const path = getPathForTab(tabId);
@@ -137,15 +140,23 @@ const AdminDashboard = () => {
     const ok = await removeProduct(id);
     showToast(ok ? 'Product removed.' : 'Failed to remove product.', ok ? 'warning' : 'error');
   };
-  const handleAddCategory = (e) => {
+  const handleAddCategory = async (e) => {
     e.preventDefault();
     if (!newCategory.trim()) return;
-    const ok = addCategory(newCategory.trim());
+    // Bug 5 fix: must await — addCategory is async and the duplicate-check returns a bool
+    const ok = await addCategory(newCategory.trim());
     if (!ok) { showToast('Category already exists.', 'error'); return; }
     setNewCategory('');
     showToast('Category added.');
   };
-  const handleRemoveCategory = (cat) => { removeCategory(cat); showToast(`Category ${cat} deleted.`, 'warning'); };
+  // Bug 11 fix: removeCategory now returns true/false; show error toast on failure
+  const handleRemoveCategory = async (cat) => {
+    const ok = await removeCategory(cat);
+    showToast(
+      ok ? `Category "${cat}" deleted.` : `Failed to delete category "${cat}".`,
+      ok ? 'warning' : 'error'
+    );
+  };
   const handleResolveDispute = async (id, outcome, notes) => {
     const ok = await resolveDispute(id, outcome, notes);
     showToast(ok ? `Dispute on ${id} resolved.` : 'Failed to resolve dispute.', ok ? 'success' : 'error');
@@ -160,10 +171,21 @@ const AdminDashboard = () => {
     setEditingUser(null);
     showToast(result.ok ? 'User permissions updated.' : result.error, result.ok ? 'success' : 'error');
   };
+  // Bug 4 fix: invite uses the inviteEmail state instead of a hardcoded address
   const handleInviteUser = async () => {
-    showToast('Inviting new operator...', 'info');
-    const result = await inviteUser('operator@farmconnect.ng', 'admin');
-    showToast(result.ok ? 'Operator invited successfully.' : result.error, result.ok ? 'success' : 'error');
+    if (!inviteEmail.trim()) {
+      showToast('Please enter an email address to invite.', 'error');
+      return;
+    }
+    showToast('Inviting operator...', 'info');
+    const result = await inviteUser(inviteEmail.trim(), 'admin');
+    if (result.ok) {
+      showToast('Operator invited successfully.', 'success');
+      setInviteEmail('');
+      setShowInviteModal(false);
+    } else {
+      showToast(result.error || 'Failed to send invite.', 'error');
+    }
   };
 
   const handleSaveSettings = async () => {
@@ -190,7 +212,7 @@ const AdminDashboard = () => {
     products: <AdminProductsTab products={products} categories={categories} newCategory={newCategory} setNewCategory={setNewCategory} editingProduct={editingProduct} setEditingProduct={setEditingProduct} onApproveProduct={handleApproveProduct} onRejectProduct={handleRejectProduct} onRemoveProduct={handleRemoveProduct} onAddCategory={handleAddCategory} onRemoveCategory={handleRemoveCategory} onSaveProduct={handleSaveProduct} loading={loading} error={error} onRetry={fetchAll} />,
     orders: <AdminOrdersTab orders={orders} trackingOrder={trackingOrder} setTrackingOrder={setTrackingOrder} onResolveDispute={handleResolveDispute} onIssueRefund={handleIssueRefund} loading={loading} fetchError={error} onRetry={fetchAll} />,
     wallets: <AdminWalletsTab transactions={transactions} signupBonus={signupBonus} setSignupBonus={setSignupBonus} farmerRewardsRate={farmerRewardsRate} setFarmerRewardsRate={setFarmerRewardsRate} onShowToast={showToast} onSaveSignupBonus={handleSaveSignupBonus} onSaveFarmerRewardsRate={handleSaveFarmerRewardsRate} loading={loading} error={error} onRetry={fetchAll} />,
-    users: <AdminUsersTab users={users} editingUser={editingUser} setEditingUser={setEditingUser} onSaveUser={handleSaveUser} onShowToast={showToast} onInviteUser={handleInviteUser} loading={loading} error={error} onRetry={fetchAll} />,
+    users: <AdminUsersTab users={users} editingUser={editingUser} setEditingUser={setEditingUser} onSaveUser={handleSaveUser} onShowToast={showToast} onInviteUser={handleInviteUser} inviteEmail={inviteEmail} setInviteEmail={setInviteEmail} showInviteModal={showInviteModal} setShowInviteModal={setShowInviteModal} loading={loading} error={error} onRetry={fetchAll} />,
     reports: <AdminReportsTab reportsTab={reportsTab} setReportsTab={setReportsTab} vendors={vendors} onShowToast={showToast} loading={loading} error={error} onRetry={fetchAll} />,
     settings: <AdminSettingsTab settingsTab={settingsTab} setSettingsTab={setSettingsTab} platformFees={platformFees} setPlatformFees={setPlatformFees} deliveryBaseFee={deliveryBaseFee} setDeliveryBaseFee={setDeliveryBaseFee} deliveryExpressFee={deliveryExpressFee} setDeliveryExpressFee={setDeliveryExpressFee} gatewayMode={gatewayMode} setGatewayMode={setGatewayMode} users={users} onShowToast={showToast} onSaveSettings={handleSaveSettings} error={error} />,
   };

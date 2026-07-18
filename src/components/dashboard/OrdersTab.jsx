@@ -32,6 +32,11 @@ const OrdersTab = ({ onNavigate }) => {
     { autoConnect: false }
   );
 
+  // Fetch orders on mount
+  useEffect(() => {
+    fetchCustomerOrders();
+  }, [fetchCustomerOrders]);
+
   useEffect(() => {
     if (selectedOrderForTracking) {
       wsConnect();
@@ -41,9 +46,21 @@ const OrdersTab = ({ onNavigate }) => {
 
   useEffect(() => {
     if (wsMessage && wsMessage.status) {
-      showToast(`Order ${selectedOrderForTracking?.id} status: ${wsMessage.status}`, 'info');
+      showToast(`Order status updated to: ${wsMessage.status}`, 'info');
+
+      // Update orders in store
+      const store = useOrderStore.getState();
+      const updatedOrders = store.orders.map((o) =>
+        o.id === selectedOrderForTracking.id
+          ? { ...o, status: wsMessage.status }
+          : o
+      );
+      store.setOrders(updatedOrders);
+
+      // Update tracked order details
+      setSelectedOrderForTracking((prev) => (prev ? { ...prev, status: wsMessage.status } : null));
     }
-  }, [wsMessage, selectedOrderForTracking?.id, showToast]);
+  }, [wsMessage, selectedOrderForTracking?.id, setSelectedOrderForTracking, showToast]);
 
   const prevWsStatusRef = useRef(wsStatus);
   useEffect(() => {
@@ -189,9 +206,9 @@ const OrdersTab = ({ onNavigate }) => {
                 ))}
               </div>
 
-              <div className="flex justify-between items-center mt-4 pt-1">
+              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mt-4 pt-1">
                 <span className="font-display font-bold text-lg text-primary">{formatCurrency(order.total)}</span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-1.5 sm:gap-2 justify-start sm:justify-end">
                   <button
                     onClick={() => downloadReceipt(order)}
                     type="button"
@@ -201,7 +218,14 @@ const OrdersTab = ({ onNavigate }) => {
                   </button>
                   {order.status === 'Processing' && (
                     <button
-                      onClick={() => cancelOrder(order)}
+                      onClick={async () => {
+                        try {
+                          await cancelOrder(order);
+                          showToast('Order cancelled successfully.', 'success');
+                        } catch (err) {
+                          showToast(err.detail || 'Failed to cancel order. Please try again.', 'error');
+                        }
+                      }}
                       type="button"
                       className="font-body text-sm text-error font-bold hover:underline outline-none focus-visible:ring-2 focus-visible:ring-secondary-container rounded-sm px-2 min-h-[44px] flex items-center cursor-pointer"
                     >

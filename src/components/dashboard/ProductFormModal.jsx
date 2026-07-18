@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Button from '../ui/Button';
 import api from '../../services/api';
 
@@ -13,7 +13,7 @@ const PRESETS = [
   { label: 'Yam',      value: '/product_yam.png' },
 ];
 
-const CATEGORY_OPTIONS = ['Grains', 'Vegetables', 'Protein', 'Tubers', 'Fruits', 'Oil'];
+const CATEGORY_OPTIONS = ['Vegetables', 'Meat & Fish', 'Fruits', 'Honey & Spices', 'Dairy & Eggs', 'Tubers & Grains', 'Oil'];
 
 // ─── UploadZone ───────────────────────────────────────────────────────────────
 const UploadZone = ({ value, onChange }) => {
@@ -199,7 +199,7 @@ const UploadZone = ({ value, onChange }) => {
 // ─── ProductFormModal ─────────────────────────────────────────────────────────
 const ProductFormModal = ({ isOpen, onClose, product, onSubmit }) => {
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('Grains');
+  const [category, setCategory] = useState('Vegetables');
   const [location, setLocation] = useState('Ogun State');
   const [priceValue, setPriceValue] = useState('');
   const [stock, setStock] = useState('');
@@ -210,7 +210,7 @@ const ProductFormModal = ({ isOpen, onClose, product, onSubmit }) => {
   useEffect(() => {
     if (product) {
       setName(product.name || '');
-      setCategory(product.category || 'Grains');
+      setCategory(product.category || 'Vegetables');
       setLocation(product.location || 'Ogun State');
       setPriceValue(product.priceValue || '');
       setStock(product.stock || product.stockValue || '');
@@ -218,7 +218,7 @@ const ProductFormModal = ({ isOpen, onClose, product, onSubmit }) => {
       setImage(product.image || product.img || PRESETS[0].value);
     } else {
       setName('');
-      setCategory('Grains');
+      setCategory('Vegetables');
       setLocation('Ogun State');
       setPriceValue('');
       setStock('');

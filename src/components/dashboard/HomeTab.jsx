@@ -105,9 +105,9 @@ const HomeTab = ({ onNavigate }) => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-12">
         {[
           { label: 'Total Orders', value: orders.length.toString(), trend: '↑', color: 'primary' },
-          { label: 'Monthly Spend', value: formatCurrency(orders.reduce((s,o)=>s+o.total,0)), trend: '-', color: 'on-surface' },
-          { label: 'Saved', value: '₦4,200', trend: '↑', color: 'primary' },
-          { label: 'Deliveries', value: '1', trend: '↑', color: 'secondary' },
+          { label: 'Monthly Spend', value: formatCurrency(orders.reduce((s, o) => s + o.total, 0)), trend: '-', color: 'on-surface' },
+          { label: 'Delivered', value: orders.filter((o) => o.status === 'Delivered').length.toString(), trend: '↑', color: 'primary' },
+          { label: 'In Transit', value: orders.filter((o) => o.status === 'In Transit').length.toString(), trend: '↑', color: 'secondary' },
         ].map((stat) => (
           <div key={stat.label} className="bg-white/60 backdrop-blur-md rounded-3xl p-6 shadow-level-1 border border-white flex flex-col justify-between group hover:shadow-level-2 transition-all">
             <p className="font-body text-[11px] text-on-surface-variant font-bold uppercase tracking-widest opacity-60">{stat.label}</p>

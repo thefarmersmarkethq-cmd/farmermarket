@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Skeleton from '../ui/Skeleton';
 import ErrorState from '../ui/ErrorState';
 import useUIStore from '../../stores/useUIStore';
 import useWalletStore from '../../stores/useWalletStore';
+import useAuthStore from '../../stores/useAuthStore';
+import api from '../../services/api';
 import { formatCurrency } from '../../utils/format';
 
 const AccountTab = () => {
@@ -15,9 +17,37 @@ const AccountTab = () => {
   const walletBalance = useWalletStore((s) => s.walletBalance);
   const topUp = useWalletStore((s) => s.topUp);
   const walletTransactions = useWalletStore((s) => s.walletTransactions);
+  const user = useAuthStore((s) => s.user);
 
-  const [topUpLoading, setTopUpLoading] = useState(null);
-  const [topUpError, setTopUpError] = useState(null);
+  // ── Profile form state ──────────────────────────────────────────────────
+  const [fullName, setFullName] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [bio, setBio] = useState('');
+  const [phone, setPhone] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
+
+  // Initialise form fields from the auth store user object
+  useEffect(() => {
+    if (user) {
+      setFullName(user.full_name || '');
+      setDisplayName(user.display_name || user.full_name || '');
+      setBio(user.bio || '');
+      setPhone(user.phone || '');
+    }
+  }, [user]);
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setProfileSaving(true);
+    try {
+      await api.auth.updateProfile({ full_name: fullName, display_name: displayName, bio, phone });
+      showToast('Profile updated successfully!', 'success');
+    } catch (err) {
+      showToast(err.detail || 'Failed to update profile. Please try again.', 'error');
+    } finally {
+      setProfileSaving(false);
+    }
+  };
 
   const subTabs = [
     { id: 'profile', label: 'Profile' },
@@ -25,6 +55,9 @@ const AccountTab = () => {
     { id: 'security', label: 'Security' },
     { id: 'payments', label: 'Payments' },
   ];
+
+  const [topUpLoading, setTopUpLoading] = useState(null);
+  const [topUpError, setTopUpError] = useState(null);
 
   const handleTopUp = async (amount) => {
     setTopUpLoading(amount);
@@ -95,21 +128,23 @@ const AccountTab = () => {
                   </div>
                 </div>
 
-                <form className="grid grid-cols-1 md:grid-cols-2 gap-5" onSubmit={(e) => e.preventDefault()}>
+                <form className="grid grid-cols-1 md:grid-cols-2 gap-5" onSubmit={handleSaveProfile}>
                   <div className="flex flex-col gap-1.5">
                     <label className="font-body font-bold text-sm text-on-surface px-1">Full Name</label>
-                    <input type="text" defaultValue="Adebayo O." className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all" />
+                    <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all" />
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label className="font-body font-bold text-sm text-on-surface px-1">Display Name</label>
-                    <input type="text" defaultValue="Adebayo" className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all" />
+                    <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all" />
                   </div>
                   <div className="flex flex-col gap-1.5 md:col-span-2">
                     <label className="font-body font-bold text-sm text-on-surface px-1">Bio</label>
-                    <textarea placeholder="Tell us about yourself..." className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all min-h-[100px] resize-none" defaultValue="Passionate about local farming and high-quality organic produce. Cooking is my therapy."></textarea>
+                    <textarea placeholder="Tell us about yourself..." value={bio} onChange={(e) => setBio(e.target.value)} className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all min-h-[100px] resize-none" />
                   </div>
                   <div className="md:col-span-2 pt-4">
-                    <Button variant="primary" size="md" className="font-bold !px-10" onClick={() => showToast('Profile updated successfully!', 'success')}>Save Changes</Button>
+                    <Button type="submit" variant="primary" size="md" className="font-bold !px-10" disabled={profileSaving}>
+                      {profileSaving ? 'Saving…' : 'Save Changes'}
+                    </Button>
                   </div>
                 </form>
               </section>
@@ -136,7 +171,7 @@ const AccountTab = () => {
                 <h3 className="font-display font-bold text-lg text-on-surface tracking-tight mb-6">Contact Information</h3>
                 <div className="flex flex-col gap-1.5 max-w-sm">
                   <label className="font-body font-bold text-sm text-on-surface px-1">Phone Number</label>
-                  <input type="tel" defaultValue="+234 800 123 4567" inputMode="tel" className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all" />
+                  <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all" />
                 </div>
               </section>
             </div>

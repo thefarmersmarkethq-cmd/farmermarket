@@ -56,6 +56,8 @@ const useAdminStore = create((set, get) => ({
           contact: v.email || '',
           performance: Math.round((v.rating || 0) * 20),
         }));
+        // Note: users list currently shows vendors only.
+        // To include customers, add a GET /admin/users endpoint and call it here.
         updates.users = vendorsRes.value.map((v) => ({
           id: v.id,
           name: v.full_name || v.display_name || 'Vendor',
@@ -251,8 +253,10 @@ const useAdminStore = create((set, get) => ({
       set((state) => ({
         categories: state.categories.filter((c) => c !== cat),
       }));
+      return true;
     } catch {
-      // revert is a no-op — UI still shows the category on failure
+      // Return false so the caller can show an error toast
+      return false;
     }
   },
 

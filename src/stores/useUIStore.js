@@ -55,7 +55,7 @@ const useUIStore = create((set, get) => ({
   setShowContent: (show) => set({ showContent: show }),
 
   // ── Loading ────────────────────────────────────────────────────────────
-  loading: true,
+  loading: false,
   setLoading: (loading) => set({ loading }),
 
   // ── Notifications (customer only, static for now) ──────────────────────

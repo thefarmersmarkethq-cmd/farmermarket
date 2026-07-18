@@ -57,10 +57,19 @@ const useWalletStore = create((set, get) => ({
     }
   },
 
-  /** Top up the wallet */
+  /** Top up the wallet
+   *
+   * PRODUCTION NOTE: Replace this with the full Paystack flow:
+   *   1. api.wallet.initPaystack(amountKobo) → get authorization_url + reference
+   *   2. Redirect user to authorization_url (Paystack hosted page)
+   *   3. On return, call api.wallet.verifyPaystack({ amount_kobo, reference })
+   *
+   * In sandbox/demo mode the backend accepts a direct topup with any unique reference.
+   */
   topUp: async (amount) => {
     const amountKobo = amount * 100;
-    const reference = `topup_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    // Sandbox-safe reference — replace with real Paystack reference in production
+    const reference = `sandbox_topup_${Date.now()}`;
     try {
       const res = await api.wallet.topup(amountKobo, reference);
 

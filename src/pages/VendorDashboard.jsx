@@ -76,7 +76,7 @@ const VendorDashboard = () => {
 
   useEffect(() => {
     fetchAll();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fetchAll]); // fetchAll is a stable Zustand action reference
 
   const handleTabChange = (tabId) => {
     const nextPath = getPathForTab(tabId);

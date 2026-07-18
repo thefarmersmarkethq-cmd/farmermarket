@@ -6,21 +6,20 @@ import ErrorState from '../components/ui/ErrorState';
 import { useReveal } from '../hooks/useReveal';
 import useProductStore from '../stores/useProductStore';
 
-const CATEGORIES = ['All Items', 'Grains', 'Vegetables', 'Protein', 'Tubers', 'Fruits'];
-
 const Products = () => {
   const { ref, isVisible } = useReveal();
-  const [selectedCategory, setSelectedCategory] = useState('All Items');
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const products = useProductStore((s) => s.products);
   const loading = useProductStore((s) => s.loading);
   const error = useProductStore((s) => s.error);
   const fetchProducts = useProductStore((s) => s.fetchProducts);
+  const categoryFilters = useProductStore((s) => s.CATEGORY_FILTERS);
 
   useEffect(() => {
     fetchProducts();
   }, [fetchProducts]);
 
-  const filtered = selectedCategory === 'All Items'
+  const filtered = selectedCategory === 'All'
     ? products
     : products.filter((p) => p.category === selectedCategory);
   const displayProducts = filtered.slice(0, 4);
@@ -44,7 +43,7 @@ const Products = () => {
         <div 
           className={`flex gap-3 flex-wrap mb-12 transition-all duration-1000 delay-150 ease-out ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}
         >
-          {CATEGORIES.map((cat) => (
+          {categoryFilters.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
@@ -54,7 +53,7 @@ const Products = () => {
                   : 'bg-surface-container-low text-on-surface-variant border border-outline-variant/30 font-bold hover:bg-surface-container-high hover:scale-105'
               }`}
             >
-              {cat}
+              {cat === 'All' ? 'All Items' : cat}
             </button>
           ))}
         </div>

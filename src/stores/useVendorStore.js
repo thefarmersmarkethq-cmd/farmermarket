@@ -57,21 +57,24 @@ const useVendorStore = create((set, get) => ({
       ]);
 
       const updates = {};
+      let vendorId = null;
 
       if (profileRes.status === 'fulfilled' && profileRes.value) {
         const p = profileRes.value;
+        vendorId = p.id;
         updates.vendorProfile = p;
         updates.vendorSettings = {
           vendorProfile: { fullName: p.full_name || '', displayName: p.display_name || '', bio: p.bio || '' },
           businessInfo: { farmName: p.farm_name || '', hub: p.fulfillment_hub || '', cutoff: p.order_cutoff || '' },
           bankDetails: { bankName: p.bank_name || '', accountNumber: p.account_number || '', accountName: p.account_name || '' },
         };
+      }
 
-        if (productsRes.status === 'fulfilled' && Array.isArray(productsRes.value)) {
-          updates.products = productsRes.value
-            .filter((pr) => pr.vendor_id === p.id)
-            .map(mapProduct);
-        }
+      // Load products independently — filter by vendor_id if profile loaded, otherwise show all returned
+      if (productsRes.status === 'fulfilled' && Array.isArray(productsRes.value)) {
+        updates.products = vendorId
+          ? productsRes.value.filter((pr) => pr.vendor_id === vendorId).map(mapProduct)
+          : productsRes.value.map(mapProduct);
       }
 
       if (ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value)) {

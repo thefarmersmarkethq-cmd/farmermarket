@@ -16,7 +16,7 @@ const renderBadge = (status) => {
   );
 };
 
-const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowToast, onInviteUser, loading = false, error = null, onRetry }) => {
+const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowToast, onInviteUser, inviteEmail = '', setInviteEmail = () => {}, showInviteModal = false, setShowInviteModal = () => {}, loading = false, error = null, onRetry }) => {
   if (loading) {
     return (
       <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
@@ -53,7 +53,7 @@ const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowT
           <h3 className="font-display font-bold text-xl text-on-surface tracking-tight">Active User Registry</h3>
           <p className="font-body text-xs text-on-surface-variant font-medium mt-1">Configure global user levels, roles, and administrative operator keys.</p>
         </div>
-        <Button variant="ghost" size="sm" className="!px-4 font-bold border border-outline-variant/30" onClick={onInviteUser}>
+        <Button variant="ghost" size="sm" className="!px-4 font-bold border border-outline-variant/30" onClick={() => setShowInviteModal(true)}>
           + Add Operator
         </Button>
       </div>
@@ -113,6 +113,36 @@ const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowT
         </table>
       </div>
     </div>
+
+    {/* Invite Operator Modal */}
+    {showInviteModal && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 shadow-level-3 border border-outline-variant/30 text-left">
+          <div className="flex justify-between items-center mb-6">
+            <h3 className="font-display font-bold text-xl text-on-surface">Invite New Operator</h3>
+            <button onClick={() => setShowInviteModal(false)} className="text-on-surface-variant hover:text-on-surface p-1 cursor-pointer" aria-label="Close">
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="font-body font-bold text-sm text-on-surface">Operator Email Address</label>
+              <input
+                type="email"
+                required
+                placeholder="operator@farmconnect.ng"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-outline-variant font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20"
+              />
+            </div>
+            <Button variant="primary" size="lg" className="w-full font-bold" onClick={onInviteUser}>
+              Send Invite
+            </Button>
+          </div>
+        </div>
+      </div>
+    )}
 
     {/* Edit User Modal */}
     {editingUser && (

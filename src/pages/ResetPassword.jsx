@@ -50,7 +50,14 @@ const ResetPassword = () => {
 
   // OTP state (6 digits)
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const inputRefs = Array.from({ length: 6 }, () => useRef(null)); // eslint-disable-line react-hooks/rules-of-hooks
+  // OTP input refs — must be declared at top level (Rules of Hooks: no hooks in loops)
+  const inputRef0 = useRef(null);
+  const inputRef1 = useRef(null);
+  const inputRef2 = useRef(null);
+  const inputRef3 = useRef(null);
+  const inputRef4 = useRef(null);
+  const inputRef5 = useRef(null);
+  const inputRefs = [inputRef0, inputRef1, inputRef2, inputRef3, inputRef4, inputRef5];
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

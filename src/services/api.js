@@ -313,6 +313,12 @@ const api = {
      * @param {{ email: string, otp_code: string, new_password: string }} payload
      */
     resetPassword: (payload) => request('/auth/reset-password', { method: 'POST', body: payload }),
+
+    /**
+     * Update the authenticated user's own profile details.
+     * @param {{ full_name?: string, display_name?: string, bio?: string, phone?: string }} payload
+     */
+    updateProfile: (payload) => request('/auth/profile', { method: 'PATCH', body: payload }),
   },
 
   // ─────────────── Products ───────────────

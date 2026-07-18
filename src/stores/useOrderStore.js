@@ -16,7 +16,7 @@ const useOrderStore = create((set, get) => ({
   ordersError: null,
 
   /** Filter labels (always the same regardless of role) */
-  ORDER_FILTERS: ['All Orders', 'Processing', 'In Transit', 'Delivered'],
+  ORDER_FILTERS: ['All Orders', 'Processing', 'In Transit', 'Delivered', 'Cancelled'],
 
   // ── Computed ───────────────────────────────────────────────────────────
   getFilteredOrders: () => {
@@ -75,17 +75,22 @@ const useOrderStore = create((set, get) => ({
 
   /** Cancel an order */
   cancelOrder: async (order) => {
-    try {
-      await api.orders.updateStatus(order.id, 'Cancelled', 'Cancelled by customer');
-    } catch (err) {
-      console.warn('API cancel failed, updating UI optimistically:', err);
-    }
+    // Call API first — only update UI if it succeeds
+    await api.orders.updateStatus(order.id, 'Cancelled', 'Cancelled by customer');
 
     set((state) => ({
       orders: state.orders.map((o) =>
-        o.id === order.id ? { ...o, status: 'Cancelled', badge: 'bg-error/10 text-error' } : o
+        o.id === order.id ? { ...o, status: 'Cancelled', badge: 'bg-error/10 text-error font-medium' } : o
       ),
     }));
+
+    // Best-effort wallet refresh (refund may have been issued)
+    try {
+      const useWalletStore = (await import('./useWalletStore')).default;
+      await useWalletStore.getState().refreshBalance();
+    } catch (walletErr) {
+      console.error('Failed to refresh wallet balance after cancel:', walletErr);
+    }
   },
 
   /** Update order status (vendor/admin) */
