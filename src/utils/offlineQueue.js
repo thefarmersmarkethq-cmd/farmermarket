@@ -52,14 +52,8 @@ function writeQueue(items) {
  * @param {{ method: string, url: string, body?: any }} request
  */
 export function enqueue(request) {
-  const queue = readQueue();
-  queue.push({
-    ...request,
-    timestamp: Date.now(),
-    id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-  });
-  writeQueue(queue);
-  console.warn(`[offlineQueue] Enqueued ${request.method} ${request.url} (${queue.length} pending)`);
+  // Backend disabled — mock layer handles all requests in-memory
+  return;
 }
 
 /** Remove a completed item by its id */
@@ -73,43 +67,7 @@ function dequeue(id) {
  * on first failure the remaining items are kept for a future retry.
  */
 export async function processQueue() {
-  const queue = readQueue();
-  if (queue.length === 0) return { replayed: 0, failed: 0 };
-
-  console.log(`[offlineQueue] Processing ${queue.length} queued requests…`);
-
-  let replayed = 0;
-  let failed = 0;
-
-  for (const item of queue) {
-    try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}${item.url}`, {
-        method: item.method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${getToken() || ''}`,
-        },
-        body: item.body ? JSON.stringify(item.body) : undefined,
-      });
-      if (res.ok) {
-        dequeue(item.id);
-        replayed++;
-      } else {
-        // Non-2xx — likely a validation error; drop it
-        console.warn(`[offlineQueue] ${item.method} ${item.url} → ${res.status}, dropping.`);
-        dequeue(item.id);
-        failed++;
-      }
-    } catch (err) {
-      // Still offline or transient error — keep in queue
-      console.warn(`[offlineQueue] ${item.method} ${item.url} failed: ${err.message}`);
-      failed++;
-      break; // Stop processing; rest will retry next time
-    }
-  }
-
-  console.log(`[offlineQueue] Done — ${replayed} replayed, ${failed} failed`);
-  return { replayed, failed };
+  return { replayed: 0, failed: 0 };
 }
 
 /** Get the current number of pending items */

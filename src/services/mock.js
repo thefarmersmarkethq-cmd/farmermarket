@@ -10,6 +10,8 @@
  * mapping logic (kobo -> naira, image_url -> image, etc.) works unchanged.
  */
 
+import { getSession } from '../utils/session';
+
 const DEMO_ROLE = (import.meta.env.VITE_DEMO_ROLE || 'customer').toLowerCase();
 const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL || 'demo@farmconnect.ng';
 const DEMO_NAME = import.meta.env.VITE_DEMO_NAME || 'Demo User';
@@ -145,13 +147,34 @@ export async function mockRequest(method, path, body = {}) {
   // ── Auth ──────────────────────────────────────────────────────────────
   if (m === 'POST' && path === '/auth/login') {
     const role = body.expected_role || body.role || DEMO_ROLE;
-    return { access_token: 'demo-jwt-token', user: { email: body.email || DEMO_EMAIL, role, full_name: DEMO_NAME } };
+    const email = body.email || DEMO_EMAIL;
+    const name = (email && email.includes('@')) ? email.split('@')[0] : DEMO_NAME;
+    const fullName = name.charAt(0).toUpperCase() + name.slice(1);
+    return {
+      access_token: 'demo-jwt-token',
+      user: {
+        id: 'USR-DEMO',
+        email,
+        role,
+        full_name: fullName,
+      },
+    };
   }
   if (m === 'GET' && path === '/auth/me') {
-    return { email: DEMO_EMAIL, role: DEMO_ROLE, full_name: DEMO_NAME, id: 'USR-DEMO' };
+    const session = getSession();
+    const email = (session && session.email) ? session.email : DEMO_EMAIL;
+    const role = (session && session.role) ? session.role : DEMO_ROLE;
+    const name = (session && session.name) ? session.name : (email.includes('@') ? email.split('@')[0] : DEMO_NAME);
+    const fullName = typeof name === 'string' && name.length > 0 ? name.charAt(0).toUpperCase() + name.slice(1) : DEMO_NAME;
+    return {
+      id: 'USR-DEMO',
+      email,
+      role,
+      full_name: fullName,
+    };
   }
   if (m === 'POST' && ['/auth/logout', '/auth/register', '/auth/send-otp', '/auth/verify-otp', '/auth/forgot-password', '/auth/reset-password'].includes(path)) {
-    return {};
+    return { success: true, message: 'Success' };
   }
   if (m === 'PATCH' && path === '/auth/profile') {
     return { email: DEMO_EMAIL, full_name: body.full_name || DEMO_NAME, ...body };

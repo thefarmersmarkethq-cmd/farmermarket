@@ -19,9 +19,8 @@ import { getSession, clearSession } from '../utils/session';
 import { enqueue } from '../utils/offlineQueue';
 import { mockRequest, mockUpload } from './mock';
 
-/** When true, every request is served by the in-memory mock layer in mock.js
- *  so the UI can be reviewed without a running backend. Set VITE_DEMO_MODE=true. */
-const DEMO_MODE = String(import.meta.env.VITE_DEMO_MODE).toLowerCase() === 'true';
+/** Backend connection is entirely disabled — every request is served by the in-memory mock layer in mock.js */
+const DEMO_MODE = true;
 
 // ---------------------------------------------------------------------------
 // Configuration

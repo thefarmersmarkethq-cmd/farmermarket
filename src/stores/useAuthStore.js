@@ -11,8 +11,8 @@ import { create } from 'zustand';
 import { getSession, setSession, clearSession } from '../utils/session';
 import api from '../services/api';
 
-/** Offline demo mode (VITE_DEMO_MODE=true) — auto-authenticate as the configured demo role. */
-const DEMO_MODE = String(import.meta.env.VITE_DEMO_MODE).toLowerCase() === 'true';
+//** Offline mode — backend connection is entirely disabled. */
+const DEMO_MODE = true;
 const DEMO_ROLE = (import.meta.env.VITE_DEMO_ROLE || 'customer').toLowerCase();
 
 const useAuthStore = create((set, get) => ({
@@ -53,15 +53,14 @@ const useAuthStore = create((set, get) => ({
    * If 401 or error, clear the session.
    */
   validateWithServer: async () => {
-    const { token } = get();
-    if (!token) {
-      // DEV BYPASS: Allow viewing without token for UI testing
-      const role = DEMO_MODE ? DEMO_ROLE : 'logist';
-      const email = DEMO_MODE ? `demo@farmconnect.ng` : 'dev@farmconnect.ng';
+    const session = getSession();
+    if (!session || !session.isAuthenticated) {
       set({
-        isAuthenticated: true,
-        role,
-        email,
+        isAuthenticated: false,
+        role: null,
+        email: '',
+        token: null,
+        user: null,
         isAuthLoading: false,
       });
       return;
@@ -73,16 +72,18 @@ const useAuthStore = create((set, get) => ({
         isAuthenticated: true,
         isAuthLoading: false,
         user: userData,
-        email: userData.email || get().email,
-        role: userData.role || get().role,
+        email: userData.email || session.email,
+        role: userData.role || session.role,
+        token: session.token || 'demo-jwt-token',
       });
     } catch {
-      // DEV BYPASS: Don't clear session on failure, keep them logged in for UI testing
-      console.warn("Backend auth failed, but bypassing for UI testing.");
+      // Offline fallback: keep local session
       set({
         isAuthenticated: true,
         isAuthLoading: false,
-        // keep role/email from local storage
+        user: { email: session.email, role: session.role, full_name: session.name || 'Demo User' },
+        email: session.email,
+        role: session.role,
       });
     }
   },
@@ -105,32 +106,38 @@ const useAuthStore = create((set, get) => ({
    */
   login: async (credentials, roleHint = 'customer') => {
     try {
-      // Fix #2 — send expected_role so the backend rejects role mismatches
+      // Send expected_role so the backend/mock knows the intended role
       const res = await api.auth.login({ ...credentials, expected_role: roleHint });
       const userRole = res.user?.role || roleHint;
-      const token = res.access_token;
+      const token = res.access_token || 'demo-jwt-token';
       const email = res.user?.email || credentials.email;
+      const fullName = res.user?.full_name || 'Demo User';
 
-      setSession({ role: userRole, email }, token);
+      setSession({ role: userRole, email, name: fullName }, token);
       set({
         isAuthenticated: true,
         role: userRole,
         email,
         token,
-        user: res.user || null,
+        user: res.user || { role: userRole, email, full_name: fullName },
+        isAuthLoading: false,
       });
     } catch (error) {
-      // DEV BYPASS: If API fails (e.g. backend offline), fake a successful login
-      console.warn("Backend login failed, bypassing for UI testing.", error);
-      const email = credentials.email || 'dev@farmconnect.ng';
-      setSession({ role: roleHint, email }, 'fake-jwt-token-123');
+      console.warn("Backend login bypassed for offline mode.", error);
+      const userRole = roleHint;
+      const email = credentials.email || 'demo@farmconnect.ng';
+      const token = 'demo-jwt-token';
+      const user = { email, role: userRole, full_name: 'Demo User' };
+      setSession({ role: userRole, email, name: 'Demo User' }, token);
       set({
         isAuthenticated: true,
-        role: roleHint,
+        role: userRole,
         email,
-        token: 'fake-jwt-token-123',
-        user: { email, role: roleHint, full_name: 'Dev User' },
+        token,
+        user,
+        isAuthLoading: false,
       });
+      return { access_token: token, user };
     }
   },
 
