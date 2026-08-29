@@ -1,9 +1,13 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const TermsOfService = () => {
-  useDocumentTitle('Terms of Service');
+  usePageMeta({
+    title: 'Terms of Service',
+    description:
+      'The terms governing your use of Farmers Market — user accounts, vendor guidelines, wallets & fees, dispute rules and liability limits.',
+  });
   return (
     <div className="min-h-screen bg-background pt-24 pb-16 px-6 relative overflow-hidden">
       {/* Background decoration */}

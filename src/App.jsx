@@ -16,6 +16,7 @@ import ToastPortal from './components/ui/ToastPortal';
 
 import useUIStore from './stores/useUIStore';
 import useAuthStore from './stores/useAuthStore';
+import { usePageMeta } from './hooks/usePageMeta';
 import { processQueue } from './utils/offlineQueue';
 
 // Lazy load secondary routes & pages to split chunks
@@ -35,6 +36,13 @@ const About = React.lazy(() => import('./pages/About'));
 const Contact = React.lazy(() => import('./pages/Contact'));
 const TermsOfService = React.lazy(() => import('./pages/TermsOfService'));
 const PrivacyPolicy = React.lazy(() => import('./pages/PrivacyPolicy'));
+const LogistLogin = React.lazy(() => import('./pages/LogistLogin'));
+const RiderLogin = React.lazy(() => import('./pages/RiderLogin'));
+const LogistSignup = React.lazy(() => import('./pages/LogistSignup'));
+const LogistForgotPassword = React.lazy(() => import('./pages/LogistForgotPassword'));
+const LogistResetPassword = React.lazy(() => import('./pages/LogistResetPassword'));
+const LogistDashboard = React.lazy(() => import('./pages/LogistDashboard'));
+const RiderDashboard = React.lazy(() => import('./pages/RiderDashboard'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -64,27 +72,40 @@ const AuthGuard = ({ children, requiredRole, loginPath }) => {
     return <Navigate to={loginPath} replace />;
   }
 
-  if (requiredRole && role !== requiredRole) {
-    return <Unauthorised />;
+  if (requiredRole) {
+    const isAllowed = Array.isArray(requiredRole)
+      ? requiredRole.includes(role)
+      : role === requiredRole;
+    if (!isAllowed) {
+      return <Unauthorised />;
+    }
   }
 
   return children;
 };
 
-const LandingPage = () => (
-  <>
-    <Navbar />
-    <main>
-      <Hero />
-      <HowItWorks />
-      <Products />
-      <Delivery />
-      <Testimonials />
-      <CTA />
-    </main>
-    <Footer />
-  </>
-);
+const LandingPage = () => {
+  usePageMeta({
+    title: 'Fresh Food Direct From Nigerian Farms',
+    description:
+      'Buy fresh Nigerian farm produce at fair prices, on your terms. Farmers Market delivers direct from 500+ farms to your doorstep nationwide — no middlemen, no subscriptions.',
+  });
+
+  return (
+    <>
+      <Navbar />
+      <main>
+        <Hero />
+        <HowItWorks />
+        <Products />
+        <Delivery />
+        <Testimonials />
+        <CTA />
+      </main>
+      <Footer />
+    </>
+  );
+};
 
 /** Listen for auth:expired events and redirect to login */
 function AuthExpiredHandler() {
@@ -95,6 +116,8 @@ function AuthExpiredHandler() {
       const path = location.pathname;
       if (path.includes('/dashboard/vendor')) navigate('/vendor-login', { replace: true });
       else if (path.includes('/dashboard/admin')) navigate('/admin-login', { replace: true });
+      else if (path.includes('/dashboard/rider')) navigate('/rider-login', { replace: true });
+      else if (path.includes('/dashboard/logist')) navigate('/logist-login', { replace: true });
       else navigate('/login', { replace: true });
     };
     window.addEventListener('auth:expired', handler);
@@ -148,6 +171,11 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/vendor-login" element={<VendorLogin />} />
           <Route path="/admin-login" element={<AdminLogin />} />
+          <Route path="/logist-login" element={<LogistLogin />} />
+          <Route path="/rider-login" element={<RiderLogin />} />
+          <Route path="/logist-signup" element={<LogistSignup />} />
+          <Route path="/logist-forgot-password" element={<LogistForgotPassword />} />
+          <Route path="/logist-reset-password" element={<LogistResetPassword />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
@@ -213,6 +241,22 @@ function App() {
             element={
               <AuthGuard requiredRole="admin" loginPath="/admin-login">
                 <AdminDashboard />
+              </AuthGuard>
+            }
+          />
+          <Route
+            path="/dashboard/logist/*"
+            element={
+              <AuthGuard requiredRole="logist" loginPath="/logist-login">
+                <LogistDashboard />
+              </AuthGuard>
+            }
+          />
+          <Route
+            path="/dashboard/rider/*"
+            element={
+              <AuthGuard requiredRole={['logist', 'rider']} loginPath="/rider-login">
+                <RiderDashboard />
               </AuthGuard>
             }
           />

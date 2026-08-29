@@ -2,12 +2,16 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 import useUIStore from '../stores/useUIStore';
 import api from '../services/api';
 
 const ForgotPassword = () => {
-  useDocumentTitle('Reset Password');
+  usePageMeta({
+    title: 'Reset Password',
+    description: 'Request a password reset for your Farmers Market account.',
+    noindex: true,
+  });
   const navigate = useNavigate();
   const showToast = useUIStore((s) => s.showToast);
   const [email, setEmail] = useState('');

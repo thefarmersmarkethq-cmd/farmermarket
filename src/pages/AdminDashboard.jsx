@@ -14,9 +14,11 @@ import AdminWalletsTab from '../components/dashboard/admin/AdminWalletsTab';
 import AdminUsersTab from '../components/dashboard/admin/AdminUsersTab';
 import AdminReportsTab from '../components/dashboard/admin/AdminReportsTab';
 import AdminSettingsTab from '../components/dashboard/admin/AdminSettingsTab';
+import AdminLogisticsTab from '../components/dashboard/admin/AdminLogisticsTab';
 import useUIStore from '../stores/useUIStore';
 import useAuthStore from '../stores/useAuthStore';
 import useAdminStore from '../stores/useAdminStore';
+import useLogisticsStore from '../stores/useLogisticsStore';
 
 const ADMIN_BASE = '/dashboard/admin';
 const TABS = [
@@ -28,6 +30,7 @@ const TABS = [
   { id: 'users', label: 'Users', slug: 'users', icon: Icons.Users },
   { id: 'reports', label: 'Reports', slug: 'reports', icon: Icons.FileText },
   { id: 'settings', label: 'Settings', slug: 'settings', icon: Icons.Settings },
+  { id: 'logistics', label: 'Logistics', slug: 'logistics', icon: Icons.Navigation },
 ];
 
 const getTabFromPath = (pathname) => {
@@ -64,6 +67,14 @@ const AdminDashboard = () => {
     updateUser, inviteUser, savePlatformConfig,
   } = useAdminStore();
 
+  const {
+    activeDeliveries, hubs, riders,
+    loading: logisticsLoading, error: logisticsError,
+    fetchLogisticsData,
+    markDelivered, addHub, removeHub,
+    addRider, updateRider, removeRider, assignRider,
+  } = useLogisticsStore();
+
   // --- Modal State ---
   const [editingVendor, setEditingVendor] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -89,6 +100,7 @@ const AdminDashboard = () => {
     users: 'User Directory',
     reports: 'Financial Reports',
     settings: 'Configurations',
+    logistics: 'Logistics Control',
   }[activeTab || 'home'];
 
   useDocumentTitle(currentPageTitle ? `Admin | ${currentPageTitle}` : 'Admin Dashboard');
@@ -100,6 +112,13 @@ const AdminDashboard = () => {
   useEffect(() => {
     fetchAll();
   }, [fetchAll]); // fetchAll is a stable Zustand action reference
+
+  // Fetch logistics data only when the logistics tab is active (lazy load)
+  useEffect(() => {
+    if (activeTab === 'logistics') {
+      fetchLogisticsData();
+    }
+  }, [activeTab, fetchLogisticsData]);
 
   const handleTabChange = (tabId) => {
     const path = getPathForTab(tabId);
@@ -206,6 +225,42 @@ const AdminDashboard = () => {
     showToast(result.ok ? 'Farmer reward rate updated.' : result.error, result.ok ? 'success' : 'error');
   };
 
+  // ── Logistics handlers ──────────────────────────────────────────────────
+  const handleMarkDelivered = async (orderId) => {
+    const result = await markDelivered(orderId);
+    showToast(result.ok ? 'Order marked as delivered.' : result.error, result.ok ? 'success' : 'error');
+  };
+
+  const handleAddHub = async (hub) => {
+    const result = await addHub(hub);
+    showToast(result.ok ? `Hub "${hub.name}" added.` : result.error, result.ok ? 'success' : 'error');
+  };
+
+  const handleRemoveHub = async (name) => {
+    const result = await removeHub(name);
+    showToast(result.ok ? `Hub "${name}" removed.` : result.error, result.ok ? 'warning' : 'error');
+  };
+
+  const handleAddRider = async (rider) => {
+    const result = await addRider(rider);
+    showToast(result.ok ? `Rider "${rider.name}" added.` : result.error, result.ok ? 'success' : 'error');
+  };
+
+  const handleUpdateRider = async (rider) => {
+    const result = await updateRider(rider);
+    showToast(result.ok ? 'Rider updated.' : result.error, result.ok ? 'success' : 'error');
+  };
+
+  const handleRemoveRider = async (id) => {
+    const result = await removeRider(id);
+    showToast(result.ok ? 'Rider removed.' : result.error, result.ok ? 'warning' : 'error');
+  };
+
+  const handleAssignRider = async (riderId, orderId) => {
+    const result = await assignRider(riderId, orderId);
+    showToast(result.ok ? 'Rider assigned to order.' : result.error, result.ok ? 'success' : 'error');
+  };
+
   const tabComponents = {
     home: <AdminHomeTab orders={orders} vendors={vendors} users={users} platformFees={platformFees} signupBonus={signupBonus} farmerRewardsRate={farmerRewardsRate} kpiData={kpiData} onNavigate={handleTabChange} loading={loading} error={error} onRetry={fetchAll} />,
     vendors: <AdminVendorsTab vendors={vendors} editingVendor={editingVendor} setEditingVendor={setEditingVendor} onApprove={handleApproveVendor} onSuspend={handleSuspendVendor} onSaveVendorInfo={handleSaveVendorInfo} loading={loading} error={error} onRetry={fetchAll} />,
@@ -215,7 +270,9 @@ const AdminDashboard = () => {
     users: <AdminUsersTab users={users} editingUser={editingUser} setEditingUser={setEditingUser} onSaveUser={handleSaveUser} onShowToast={showToast} onInviteUser={handleInviteUser} inviteEmail={inviteEmail} setInviteEmail={setInviteEmail} showInviteModal={showInviteModal} setShowInviteModal={setShowInviteModal} loading={loading} error={error} onRetry={fetchAll} />,
     reports: <AdminReportsTab reportsTab={reportsTab} setReportsTab={setReportsTab} vendors={vendors} onShowToast={showToast} loading={loading} error={error} onRetry={fetchAll} />,
     settings: <AdminSettingsTab settingsTab={settingsTab} setSettingsTab={setSettingsTab} platformFees={platformFees} setPlatformFees={setPlatformFees} deliveryBaseFee={deliveryBaseFee} setDeliveryBaseFee={setDeliveryBaseFee} deliveryExpressFee={deliveryExpressFee} setDeliveryExpressFee={setDeliveryExpressFee} gatewayMode={gatewayMode} setGatewayMode={setGatewayMode} users={users} onShowToast={showToast} onSaveSettings={handleSaveSettings} error={error} />,
+    logistics: <AdminLogisticsTab activeDeliveries={activeDeliveries} hubs={hubs} riders={riders} loading={logisticsLoading} error={logisticsError} onRetry={fetchLogisticsData} onMarkDelivered={handleMarkDelivered} onAddHub={handleAddHub} onRemoveHub={handleRemoveHub} onAddRider={handleAddRider} onUpdateRider={handleUpdateRider} onRemoveRider={handleRemoveRider} onAssignRider={handleAssignRider} />,
   };
+
 
   return (
     <DashboardLayout

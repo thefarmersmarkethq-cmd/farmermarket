@@ -1,11 +1,10 @@
-import { useEffect } from 'react';
+import { usePageMeta } from './usePageMeta';
 
+/**
+ * Legacy title-only hook. Kept for backwards compatibility —
+ * now delegates to usePageMeta so every route gets consistent
+ * <title>, description, canonical and Open Graph handling.
+ */
 export function useDocumentTitle(title) {
-  useEffect(() => {
-    const prevTitle = document.title;
-    document.title = title ? `${title} | Farmers Market` : 'Farmers Market';
-    return () => {
-      document.title = prevTitle;
-    };
-  }, [title]);
+  usePageMeta({ title });
 }

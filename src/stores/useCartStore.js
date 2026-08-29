@@ -7,6 +7,7 @@
 import { create } from 'zustand';
 import { generateId } from '../utils/format';
 import api from '../services/api';
+import useAuthStore from './useAuthStore';
 
 const useCartStore = create((set, get) => ({
   // ── State ──────────────────────────────────────────────────────────────
@@ -141,13 +142,17 @@ const useCartStore = create((set, get) => ({
     const totalKobo = (unitPriceKobo * quantity) + (850 * 100);
     const totalNaira = Math.round(totalKobo / 100);
 
+    // Fix: use the user's saved delivery address instead of hardcoded 'Default Address, Lagos'
+    const user = useAuthStore.getState().user;
+    const deliveryAddress = user?.delivery_address || user?.address || '14 Admiralty Way, Lekki Phase 1, Lagos State';
+
     const res = await api.orders.place({
       items: [{
         product_id: product.id,
         quantity: quantity,
         unit_price: unitPriceKobo,
       }],
-      delivery_address: 'Default Address, Lagos',
+      delivery_address: deliveryAddress,
       delivery_type: 'standard',
     });
 

@@ -7,6 +7,7 @@
 import { create } from 'zustand';
 import { formatCurrency, generateId } from '../utils/format';
 import api from '../services/api';
+import useWalletStore from './useWalletStore';
 
 const useOrderStore = create((set, get) => ({
   // ── State ──────────────────────────────────────────────────────────────
@@ -43,6 +44,8 @@ const useOrderStore = create((set, get) => ({
           id: o.id || '#FC-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
           date: o.created_at ? new Date(o.created_at).toLocaleDateString() : 'Recent',
           status: o.status || 'Processing',
+          address: o.delivery_address || '',
+          customerName: o.customer?.full_name || 'Customer',
           badge: o.status === 'Delivered'
             ? 'bg-secondary-container text-primary'
             : o.status === 'In Transit'
@@ -86,7 +89,6 @@ const useOrderStore = create((set, get) => ({
 
     // Best-effort wallet refresh (refund may have been issued)
     try {
-      const useWalletStore = (await import('./useWalletStore')).default;
       await useWalletStore.getState().refreshBalance();
     } catch (walletErr) {
       console.error('Failed to refresh wallet balance after cancel:', walletErr);

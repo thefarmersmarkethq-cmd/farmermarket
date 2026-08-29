@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import { useReveal } from '../hooks/useReveal';
@@ -26,10 +27,10 @@ const CTA = () => {
           </p>
           <div className="flex justify-center gap-4 flex-wrap w-full">
             <Button variant="primary" size="lg" href="/signup" className="!px-12 font-bold shadow-xl hover:shadow-secondary-container/20">Create Free Account</Button>
-            <button className="inline-flex items-center justify-center font-body border-2 border-white/20 text-white font-bold rounded-full px-10 py-4 min-h-[44px] text-lg hover:bg-white/10 transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 cursor-pointer group">
+            <Link to="/about" className="inline-flex items-center justify-center font-body border-2 border-white/20 text-white font-bold rounded-full px-10 py-4 min-h-[44px] text-lg hover:bg-white/10 transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 cursor-pointer group">
               Learn More
               <svg className="w-5 h-5 ml-2 transition-transform group-hover:translate-x-1 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-            </button>
+            </Link>
           </div>
           <p className="font-body font-bold text-xs text-white/40 mt-10 uppercase tracking-[0.2em]">No subscription required · Pay on demand</p>
         </div>

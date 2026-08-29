@@ -2,12 +2,16 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 import useUIStore from '../stores/useUIStore';
 import api from '../services/api';
 
 const OtpVerification = () => {
-  useDocumentTitle('Verify OTP');
+  usePageMeta({
+    title: 'Verify OTP',
+    description: 'Enter the one-time password sent to your email to verify your Farmers Market account.',
+    noindex: true,
+  });
   const navigate = useNavigate();
   const location = useLocation();
   const [otp, setOtp] = useState(['', '', '', '']);

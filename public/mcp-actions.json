@@ -1,0 +1,47 @@
+{
+  "version": "1.0",
+  "site": "https://farmconnect.example.com",
+  "description": "WebMCP-style action registry for Farmers Market (Farm-Connect). WebMCP is an emerging W3C browser draft (2026) — this file documents the actions an AI browsing agent can discover and complete on the public, unauthenticated surface.",
+  "generated": "2026-08-01",
+  "actions": [
+    {
+      "id": "send-inquiry",
+      "name": "Send Inquiry",
+      "description": "Submit the public contact form. Provide a full name, email address and a message describing the inquiry.",
+      "method": "declarative",
+      "endpoint": "/contact",
+      "form_selector": "form#contact-form",
+      "parameters": {
+        "required": ["name", "email", "message"],
+        "optional": ["role"]
+      }
+    },
+    {
+      "id": "create-account",
+      "name": "Create Account",
+      "description": "Register a new customer (buyer) or vendor (farmer) account. Requires a unique email and a password of at least 6 characters.",
+      "method": "declarative",
+      "endpoint": "/signup",
+      "parameters": {
+        "required": ["first_name", "last_name", "email", "password"],
+        "optional": ["role"]
+      }
+    },
+    {
+      "id": "browse-products",
+      "name": "Browse Products",
+      "description": "Read the current approved product catalog. Agents should call the public API directly rather than depending on client-side rendering of the landing page.",
+      "method": "declarative",
+      "endpoint": "/products/",
+      "api_base": "https://fmlbackend.onrender.com",
+      "parameters": {
+        "required": [],
+        "optional": ["category", "search", "min_price", "max_price", "in_stock"]
+      }
+    }
+  ],
+  "notes": [
+    "Full declarative WebMCP markup (data-mcp-action / data-mcp-description / data-mcp-param) is implemented on the contact form only. Signup/login forms and the catalog render client-side and should be hardened next (see WEBMCP_SEO_AUDIT.md).",
+    "Dashboard and checkout flows require authentication and are intentionally NOT exposed to agents."
+  ]
+}

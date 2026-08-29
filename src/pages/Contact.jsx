@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 import useUIStore from '../stores/useUIStore';
 
 const Contact = () => {
-  useDocumentTitle('Contact Us');
+  usePageMeta({
+    title: 'Contact Us',
+    description:
+      'Questions about deliveries, bulk buying or joining our grower network? Contact Farmers Market support, find our depot addresses, or send us a message.',
+  });
   const showToast = useUIStore((s) => s.showToast);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -99,37 +103,59 @@ const Contact = () => {
             className="lg:col-span-3 bg-white rounded-3xl p-8 border border-outline-variant/30 shadow-level-2"
           >
             <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Send Us a Message</h3>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+            <form
+              id="contact-form"
+              name="contact-form"
+              onSubmit={handleSubmit}
+              className="flex flex-col gap-5"
+              data-mcp-action="send-inquiry"
+              data-mcp-description="Send a business inquiry to the Farmers Market team. Provide your full name, email address and a description of your project or question."
+              data-mcp-params='{"required": ["name", "email", "message"], "optional": ["role"]}'
+            >
               <div className="flex flex-col gap-1.5">
-                <label className="font-body font-bold text-sm text-on-surface px-1">Your Full Name *</label>
+                <label htmlFor="contact-name" className="font-body font-bold text-sm text-on-surface px-1">Your Full Name *</label>
                 <input
+                  id="contact-name"
+                  name="name"
                   type="text"
                   required
+                  autoComplete="name"
                   placeholder="e.g. Amara Adebayo"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/30 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/40"
+                  data-mcp-param="name"
+                  data-mcp-description="Full name of the person sending the inquiry"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="font-body font-bold text-sm text-on-surface px-1">Email Address *</label>
+                <label htmlFor="contact-email" className="font-body font-bold text-sm text-on-surface px-1">Email Address *</label>
                 <input
+                  id="contact-email"
+                  name="email"
                   type="email"
                   required
+                  autoComplete="email"
                   placeholder="amara@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/30 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/40"
+                  data-mcp-param="email"
+                  data-mcp-description="Email address for reply"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="font-body font-bold text-sm text-on-surface px-1">I am a...</label>
+                <label htmlFor="contact-role" className="font-body font-bold text-sm text-on-surface px-1">I am a...</label>
                 <select
+                  id="contact-role"
+                  name="role"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
                   className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/30 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all cursor-pointer"
+                  data-mcp-param="role"
+                  data-mcp-description="Which best describes you: customer/buyer, farmer/grower, or corporate/logistics partner"
                 >
                   <option value="buyer">Customer / Buyer</option>
                   <option value="farmer">Farmer / Grower</option>
@@ -138,14 +164,18 @@ const Contact = () => {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="font-body font-bold text-sm text-on-surface px-1">Your Message *</label>
+                <label htmlFor="contact-message" className="font-body font-bold text-sm text-on-surface px-1">Your Message *</label>
                 <textarea
+                  id="contact-message"
+                  name="message"
                   required
                   rows={4}
                   placeholder="Describe your inquiry, order issues, or business partnerships details..."
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/30 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all min-h-[120px] resize-none placeholder:text-on-surface-variant/40"
+                  data-mcp-param="message"
+                  data-mcp-description="Description of the inquiry, order issue, or partnership details"
                 />
               </div>
 

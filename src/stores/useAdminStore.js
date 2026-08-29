@@ -278,7 +278,7 @@ const useAdminStore = create((set, get) => ({
   // ── Dispute Resolution ─────────────────────────────────────────────────
   resolveDispute: async (id, outcome, notes) => {
     try {
-      const outcomeMap = { refund: 'Refund Buyer', vendor: 'Release to Vendor', split: 'Split', close: 'Closed' };
+      const outcomeMap = { refund: 'Refund Buyer', payout: 'Release to Vendor', vendor: 'Release to Vendor', split: 'Split', close: 'Closed' };
       const apiOutcome = outcomeMap[outcome] || 'Closed';
       await api.disputes.resolve(id, apiOutcome, notes);
       return true;

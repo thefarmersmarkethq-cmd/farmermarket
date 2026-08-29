@@ -7,6 +7,8 @@ import ErrorState from '../ui/ErrorState';
 import useOrderStore from '../../stores/useOrderStore';
 import useUIStore from '../../stores/useUIStore';
 import useWebSocket from '../../hooks/useWebSocket';
+import useTrackingStore from '../../stores/useTrackingStore';
+import LiveMap from '../tracking/LiveMap';
 import { formatCurrency } from '../../utils/format';
 
 const OrdersTab = ({ onNavigate }) => {
@@ -25,6 +27,12 @@ const OrdersTab = ({ onNavigate }) => {
   const clearOrdersError = useOrderStore((s) => s.clearOrdersError);
   const fetchCustomerOrders = useOrderStore((s) => s.fetchCustomerOrders);
   const filteredOrders = getFilteredOrders();
+
+  // ── Shared live-goods tracking (customer "Track Order" view) ──────────
+  const trackOrder = useTrackingStore((s) => s.trackOrder);
+  const startSimulation = useTrackingStore((s) => s.startSimulation);
+  const stopSimulation = useTrackingStore((s) => s.stopSimulation);
+  const trackedDeliveries = useTrackingStore((s) => s.deliveries);
 
   // ── WebSocket for live order tracking ─────────────────────────────────
   const { status: wsStatus, lastMessage: wsMessage, connect: wsConnect, disconnect: wsDisconnect } = useWebSocket(
@@ -72,6 +80,16 @@ const OrdersTab = ({ onNavigate }) => {
     }
     prevWsStatusRef.current = wsStatus;
   }, [wsStatus, showToast, selectedOrderForTracking]);
+
+  useEffect(() => {
+    if (selectedOrderForTracking) {
+      trackOrder(selectedOrderForTracking);
+      startSimulation();
+    } else {
+      stopSimulation();
+    }
+    return () => stopSimulation();
+  }, [selectedOrderForTracking?.id, trackOrder, startSimulation, stopSimulation]);
 
   if (selectedOrderForTracking) {
     return (
@@ -141,9 +159,8 @@ const OrdersTab = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="w-full h-48 md:h-64 rounded-xl bg-white border border-surface flex items-center justify-center overflow-hidden relative shadow-inner">
-          <img src="/nigeria_map.png" alt="Delivery tracking map" className="absolute w-full h-full object-cover opacity-30 select-none pointer-events-none mix-blend-multiply" />
-          <p className="font-body text-sm font-medium text-on-surface z-10 bg-white/90 px-5 py-2.5 rounded-full shadow-sm backdrop-blur-sm">[ Live tracking map ]</p>
+        <div className="w-full h-64 md:h-80 rounded-3xl overflow-hidden border border-outline-variant/30 shadow-level-1">
+          <LiveMap single deliveries={trackedDeliveries} className="h-full" />
         </div>
       </div>
     );

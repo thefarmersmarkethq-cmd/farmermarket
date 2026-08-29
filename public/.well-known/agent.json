@@ -1,0 +1,50 @@
+{
+  "version": "1.0",
+  "name": "Farmers Market",
+  "legal_name": "Farmers Market (Farm-Connect)",
+  "description": "Nigerian farm-to-consumer marketplace. Buy fresh produce directly from 500+ partner farms, at fair prices, with nationwide delivery.",
+  "url": "https://farmconnect.example.com",
+  "placeholder_domain_note": "Replace farmconnect.example.com with the real production domain before launch.",
+  "languages": ["en"],
+  "country": "NG",
+  "currencies": ["NGN"],
+  "capabilities": [
+    {
+      "type": "public_web",
+      "description": "Static public pages are crawlable and indexable: /, /about, /contact, /terms, /privacy.",
+      "robots_txt": "/robots.txt",
+      "sitemap": "/sitemap.xml"
+    },
+    {
+      "type": "llm_context",
+      "description": "Human-readable LLM context summary (llmstxt.org convention).",
+      "llms_txt": "/llms.txt"
+    },
+    {
+      "type": "web_actions",
+      "description": "Declarative WebMCP-style actions an AI browsing agent can complete on the unauthenticated surface.",
+      "mcp_actions": "/mcp-actions.json"
+    },
+    {
+      "type": "public_api",
+      "description": "Public approved-product API used by the SPA.",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "https://fmlbackend.onrender.com/products/",
+          "note": "Prices in kobo (NGN × 100). Filters: category, search, min_price, max_price, in_stock."
+        },
+        {
+          "method": "GET",
+          "path": "https://fmlbackend.onrender.com/products/:id",
+          "note": "Single approved product."
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Authentication is required for /signup, /login, /vendor-login, /admin-login and all /dashboard/* routes.",
+    "There is currently no guest checkout or public order-tracking flow; agents cannot complete purchases end-to-end.",
+    "SPA content is client-side rendered; non-JS crawlers see only the app shell for non-landing routes."
+  ]
+}

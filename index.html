@@ -3,11 +3,135 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- ⚠️ PLACEHOLDER DOMAIN — replace "farmconnect.example.com" with the real production domain before launch.
+         Keep src/utils/siteConfig.js, public/robots.txt, public/sitemap.xml, public/llms.txt,
+         public/mcp-actions.json and public/.well-known/agent.json in sync. -->
+
+    <!-- Primary meta -->
     <title>Farmers Market — Fresh Food Direct From Nigerian Farms</title>
     <meta name="description" content="Farmers Market sources directly from Nigerian farms and delivers to your doorstep. Buy what you can afford, on your terms.">
+    <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#f7faf5">
-    <meta property="og:title" content="Farmers Market">
-    <meta property="og:description" content="Fresh food, your budget, your terms.">
+
+    <!-- Canonical -->
+    <link rel="canonical" href="https://farmconnect.example.com/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Farmers Market">
+    <meta property="og:title" content="Farmers Market — Fresh Food Direct From Nigerian Farms">
+    <meta property="og:description" content="Fresh food, your budget, your terms. Direct from Nigerian farms to your doorstep.">
+    <meta property="og:url" content="https://farmconnect.example.com/">
+    <meta property="og:image" content="https://farmconnect.example.com/hero_farm.png">
+    <meta property="og:image:alt" content="A vibrant harvest basket full of fresh Nigerian farm produce">
+    <meta property="og:locale" content="en_NG">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Farmers Market — Fresh Food Direct From Nigerian Farms">
+    <meta name="twitter:description" content="Fresh food, your budget, your terms. Direct from Nigerian farms to your doorstep.">
+    <meta name="twitter:image" content="https://farmconnect.example.com/hero_farm.png">
+    <meta name="twitter:image:alt" content="A vibrant harvest basket full of fresh Nigerian farm produce">
+    <!-- twitter:site — add the @handle once a public account exists -->
+    <!-- <meta name="twitter:site" content="@farmersmarket_ng"> -->
+
+    <!-- AI agent / crawler discovery -->
+    <link rel="llms.txt" href="/llms.txt" />
+    <link rel="mcp-actions" href="/mcp-actions.json" />
+
+    <!-- JSON-LD: Organization + OnlineStore + WebSite (SearchAction) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://farmconnect.example.com/#organization",
+          "name": "Farmers Market",
+          "alternateName": "Farm-Connect",
+          "url": "https://farmconnect.example.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://farmconnect.example.com/hero_farm.png"
+          },
+          "description": "Farm-Connect marketplace: Nigerian farm-to-consumer e-commerce with fair prices, flexible quantities and nationwide delivery.",
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "email": "support@farmersmarket.ng",
+            "telephone": "+234-803-123-4567",
+            "availableLanguage": "en"
+          }
+        },
+        {
+          "@type": "OnlineStore",
+          "@id": "https://farmconnect.example.com/#onlinestore",
+          "name": "Farmers Market",
+          "url": "https://farmconnect.example.com/",
+          "image": "https://farmconnect.example.com/hero_farm.png",
+          "description": "Buy fresh Nigerian farm produce directly from 500+ partner farms. Pay on demand, no subscriptions, nationwide delivery.",
+          "parentOrganization": { "@id": "https://farmconnect.example.com/#organization" },
+          "currenciesAccepted": "NGN",
+          "paymentAccepted": "Bank Transfer, Debit Card",
+          "priceRange": "₦180 - ₦1,200 per kg",
+          "areaServed": { "@type": "Country", "name": "Nigeria" }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://farmconnect.example.com/#website",
+          "name": "Farmers Market",
+          "url": "https://farmconnect.example.com/",
+          "publisher": { "@id": "https://farmconnect.example.com/#organization" },
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": {
+              "@type": "EntryPoint",
+              "urlTemplate": "https://farmconnect.example.com/dashboard/customer/browse?search={search_term_string}"
+            },
+            "query-input": "required name=search_term_string"
+          }
+        }
+      ]
+    }
+    </script>
+
+    <!--
+      ══ PRODUCT JSON-LD TEMPLATE ════════════════════════════════════════
+      SPA products are fetched client-side from GET /products/ (FastAPI).
+      Price arrives in kobo — divide by 100 for the NGN display price.
+      Inject one block per product (server-side pre-render or a <script>
+      written at runtime) into a per-product page. Example:
+
+      <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "@id": "https://farmconnect.example.com/products/rice#product",
+        "name": "Local Rice",
+        "image": "https://farmconnect.example.com/product_rice.png",
+        "description": "Grown organically in the fertile soils of Ogun State...",
+        "sku": "rice",
+        "category": "Grains",
+        "brand": { "@type": "Brand", "name": "Farmers Market" },
+        "offers": {
+          "@type": "Offer",
+          "url": "https://farmconnect.example.com/products/rice",
+          "priceCurrency": "NGN",
+          "price": "480.00",
+          "priceValidUntil": "2026-12-31",
+          "availability": "https://schema.org/InStock",
+          "seller": { "@id": "https://farmconnect.example.com/#organization" }
+        },
+        "aggregateRating": {
+          "@type": "AggregateRating",
+          "ratingValue": "4.8",
+          "reviewCount": "214"
+        }
+      }
+      </script>
+      ═════════════════════════════════════════════════════════════════════
+    -->
   </head>
   <body>
     <div id="root"></div>

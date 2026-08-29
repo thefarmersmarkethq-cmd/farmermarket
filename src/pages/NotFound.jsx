@@ -1,10 +1,14 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const NotFound = () => {
-  useDocumentTitle('Page Not Found');
+  usePageMeta({
+    title: 'Page Not Found',
+    description: 'The page you are looking for has moved or been removed.',
+    noindex: true,
+  });
   const navigate = useNavigate();
 
   return (

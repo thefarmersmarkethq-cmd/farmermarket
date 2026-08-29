@@ -1,9 +1,13 @@
 import React from 'react';
 import Button from '../components/ui/Button';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const Unauthorised = () => {
-  useDocumentTitle('Unauthorised Access');
+  usePageMeta({
+    title: 'Unauthorised Access',
+    description: 'You do not have permission to view this area.',
+    noindex: true,
+  });
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
       <div className="w-24 h-24 rounded-full bg-surface-container flex items-center justify-center mb-6">

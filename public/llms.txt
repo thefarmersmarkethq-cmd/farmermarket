@@ -1,0 +1,46 @@
+# Farmers Market (Farm-Connect)
+
+> Farm-Connect is a Nigerian farm-to-consumer marketplace. Households buy fresh produce directly from 500+ partner farms at fair, transparent prices — no middlemen, no subscriptions, nationwide delivery.
+>
+> ⚠️ Placeholder domain: `https://farmconnect.example.com` — replace with the production domain before launch.
+
+## What is Farmers Market?
+
+- **Farm-to-table sourcing** — produce harvested and delivered the same week, from Lagos to Maiduguri (36 states + FCT).
+- **Flexible quantities** — buy 1kg or 50kg; pay on demand, no minimum order, no signup fees.
+- **Fair farmer pricing** — farmers receive the majority share of the retail price.
+- **Products**: grains (Local Rice, Honey Beans), vegetables (Fresh Tomatoes, Habanero Peppers), protein (Catfish), tubers (Yam), fruits (Sweet Corn), oil (Red Palm Oil). Prices are per kg.
+
+## Key pages
+
+- [Home](https://farmconnect.example.com/): value proposition, how it works, weekly inventory, delivery coverage, testimonials.
+- [About](https://farmconnect.example.com/about): mission, vision, stats, core values.
+- [Contact](https://farmconnect.example.com/contact): support emails, phone, physical depot addresses and the contact form.
+- [Terms of Service](https://farmconnect.example.com/terms): user accounts, vendor guidelines, wallets & fees, disputes, liability.
+- [Privacy Policy](https://farmconnect.example.com/privacy): data collection, usage, NDPR compliance.
+
+## Product catalog (public API)
+
+Live approved-product data is served by the backend API:
+
+- `GET https://fmlbackend.onrender.com/products/` — list of approved products (public).
+- Optional query filters: `category`, `search`, `min_price`, `max_price`, `in_stock`.
+- `GET /products/:id` — single product.
+- **Prices are in kobo** (integer). Divide by 100 for the display price in Nigerian Naira (₦), e.g. `48000` = ₦480.
+- Product fields: `id`, `name`, `category`, `price` (kobo), `origin`, `image_url`, `description`, `stock`, `vendor_id`.
+
+## Authentication & accounts
+
+Registration (`/signup`), login (`/login`, `/vendor-login`, `/admin-login`) and all `/dashboard/*` routes require a user account and are NOT accessible to unauthenticated agents. There is currently no guest checkout or public order-tracking page — these are the top agentic-commerce gaps.
+
+## Contact
+
+- Customer support: support@farmersmarket.ng · +234 (0) 803 123 4567
+- Grower partnerships: growers@farmersmarket.ng
+- Media & press: press@farmersmarket.ng
+- Lagos Central Depot: Plot 12, Industrial Avenue, Ikeja, Lagos
+- Abuja Logistics Depot: Block C, Gwagwalada Farming Belt, Abuja
+
+## Updates
+
+This file is maintained alongside the app. Product and page additions should be reflected here to keep AI assistants and browsing agents accurate.

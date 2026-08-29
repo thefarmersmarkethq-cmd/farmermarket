@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Button from '../components/ui/Button';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 import useUIStore from '../stores/useUIStore';
 import api from '../services/api';
 
@@ -40,7 +40,11 @@ const OtpInput = ({ otp, onChange, onKeyDown, inputRefs }) => (
 );
 
 const ResetPassword = () => {
-  useDocumentTitle('Reset Password');
+  usePageMeta({
+    title: 'Reset Password',
+    description: 'Set a new password for your Farmers Market account.',
+    noindex: true,
+  });
   const navigate = useNavigate();
   const location = useLocation();
   const showToast = useUIStore((s) => s.showToast);

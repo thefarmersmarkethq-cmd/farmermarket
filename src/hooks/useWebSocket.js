@@ -18,6 +18,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { getToken } from '../utils/session';
 
 const BASE_WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
+const DEMO_MODE = String(import.meta.env.VITE_DEMO_MODE).toLowerCase() === 'true';
 
 /** Reconnection delays (ms) */
 const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 16000];
@@ -85,6 +86,7 @@ export function useWebSocket(endpoint, opts = {}) {
   /** Connect (or reconnect) the WebSocket */
   const connect = useCallback(() => {
     if (!mountedRef.current) return;
+    if (DEMO_MODE) return; // no backend to connect to in offline demo mode
 
     const url = buildUrl();
     if (!url) {

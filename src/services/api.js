@@ -17,6 +17,11 @@
 
 import { getSession, clearSession } from '../utils/session';
 import { enqueue } from '../utils/offlineQueue';
+import { mockRequest, mockUpload } from './mock';
+
+/** When true, every request is served by the in-memory mock layer in mock.js
+ *  so the UI can be reviewed without a running backend. Set VITE_DEMO_MODE=true. */
+const DEMO_MODE = String(import.meta.env.VITE_DEMO_MODE).toLowerCase() === 'true';
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -105,6 +110,12 @@ async function request(path, options = {}, retryOpts = {}) {
     maxRetries = RETRY_CONFIG.maxRetries,
     baseDelayMs = RETRY_CONFIG.baseDelayMs,
   } = retryOpts;
+
+  // Demo mode: short-circuit to the offline mock layer (no network).
+  if (DEMO_MODE) {
+    const method = options.method || 'GET';
+    return mockRequest(method, path, options.body || {});
+  }
 
   const session = getSession();
   const headers = {
@@ -239,6 +250,8 @@ async function request(path, options = {}, retryOpts = {}) {
  * @returns {Promise<any>}
  */
 async function upload(path, formData) {
+  if (DEMO_MODE) return mockUpload();
+
   const session = getSession();
   const headers = {};
 
@@ -513,6 +526,62 @@ const api = {
      * @param {string} url
      */
     deleteImage: (url) => request(`/uploads/image?url=${encodeURIComponent(url)}`, { method: 'DELETE' }),
+  },
+
+  // ─────────────── Logistics (admin) ───────────────
+  logistics: {
+    /**
+     * Get orders that are currently In Transit (active deliveries).
+     * Falls back to all orders when backend does not support status filtering.
+     * @param {{ status?: string }} [params]
+     */
+    getActiveDeliveries: (params = { status: 'In Transit' }) =>
+      request('/orders/', { params }),
+
+    /** List delivery hubs (admin only). Not yet implemented — store handles fallback. */
+    getHubs: () => request('/logistics/hubs'),
+
+    /**
+     * Add a delivery hub.
+     * @param {string} name
+     * @param {{ capacity?: number, eta?: string, zone?: string }} config
+     */
+    addHub: (name, config = {}) =>
+      request('/logistics/hubs', { method: 'POST', body: { name, ...config } }),
+
+    /** Remove a delivery hub by name. */
+    removeHub: (name) =>
+      request('/logistics/hubs', { method: 'DELETE', body: { name } }),
+
+    /** List all riders (admin only). */
+    getRiders: () => request('/logistics/riders'),
+
+    /**
+     * Register a new rider.
+     * @param {{ name: string, phone: string, hub: string, status?: string }} rider
+     */
+    addRider: (rider) =>
+      request('/logistics/riders', { method: 'POST', body: rider }),
+
+    /**
+     * Update a rider's details.
+     * @param {string} id
+     * @param {{ name?: string, phone?: string, hub?: string, status?: string }} updates
+     */
+    updateRider: (id, updates) =>
+      request(`/logistics/riders/${id}`, { method: 'PATCH', body: updates }),
+
+    /** Remove a rider by ID. */
+    removeRider: (id) =>
+      request(`/logistics/riders/${id}`, { method: 'DELETE' }),
+
+    /**
+     * Assign a rider to an in-transit order.
+     * @param {string} riderId
+     * @param {string} orderId
+     */
+    assignRider: (riderId, orderId) =>
+      request(`/logistics/riders/${riderId}/assign`, { method: 'POST', body: { order_id: orderId } }),
   },
 
   // ─────────────── Disputes ───────────────

@@ -2,11 +2,15 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 import useAuthStore from '../stores/useAuthStore';
 
 const VendorLogin = () => {
-  useDocumentTitle('Vendor Sign In');
+  usePageMeta({
+    title: 'Vendor Sign In',
+    description: 'Sign in to your Farmers Market vendor portal to manage products and orders.',
+    noindex: true,
+  });
   const navigate = useNavigate();
   const loginAction = useAuthStore((s) => s.login);
   const [email, setEmail] = useState('');

@@ -1,9 +1,13 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const PrivacyPolicy = () => {
-  useDocumentTitle('Privacy Policy');
+  usePageMeta({
+    title: 'Privacy Policy',
+    description:
+      'How Farmers Market collects, uses and protects your data, your controls, and our Nigeria Data Protection Regulation (NDPR) compliance.',
+  });
   return (
     <div className="min-h-screen bg-background pt-24 pb-16 px-6 relative overflow-hidden">
       {/* Background decoration */}

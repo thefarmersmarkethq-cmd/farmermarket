@@ -2,11 +2,15 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 import api from '../services/api';
 
 const Signup = () => {
-  useDocumentTitle('Sign Up');
+  usePageMeta({
+    title: 'Sign Up',
+    description: 'Create a free Farmers Market account — buy fresh Nigerian farm produce or sell as a verified farmer.',
+    noindex: true,
+  });
   const navigate = useNavigate();
   const location = useLocation();
   const defaultRole = location.state?.role || 'buyer';
@@ -153,7 +157,7 @@ const Signup = () => {
           )}
 
           <p className="font-body text-xs text-on-surface-variant font-medium leading-relaxed mt-2 italic px-2">
-            By signing up, you agree to our <span className="text-primary font-bold underline cursor-pointer">Terms</span> and that you are located in Nigeria.
+            By signing up, you agree to our <Link to="/terms" className="text-primary font-bold underline cursor-pointer">Terms</Link> and that you are located in Nigeria.
           </p>
 
           <Button type="submit" variant="primary" size="lg" className="w-full mt-4 font-bold" disabled={loading}>

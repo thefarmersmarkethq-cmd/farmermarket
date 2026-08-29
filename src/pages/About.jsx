@@ -1,9 +1,13 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 
 const About = () => {
-  useDocumentTitle('About Us');
+  usePageMeta({
+    title: 'About Us',
+    description:
+      'Learn how Farmers Market connects Nigerian farms directly to your table — fair pricing for farmers, fresher food for households, nationwide.',
+  });
   return (
     <div className="min-h-screen bg-background pt-24 pb-16 px-6 relative overflow-hidden">
       {/* Background orbs */}

@@ -2,11 +2,15 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { usePageMeta } from '../hooks/usePageMeta';
 import useAuthStore from '../stores/useAuthStore';
 
 const Login = () => {
-  useDocumentTitle('Buyer Sign In');
+  usePageMeta({
+    title: 'Buyer Sign In',
+    description: 'Sign in to your Farmers Market customer account to track deliveries and explore the freshest harvest.',
+    noindex: true,
+  });
   const navigate = useNavigate();
   const location = useLocation();
   const loginAction = useAuthStore((s) => s.login);
