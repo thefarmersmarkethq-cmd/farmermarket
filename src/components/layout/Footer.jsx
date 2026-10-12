@@ -74,9 +74,9 @@ const Footer = () => {
               {[
                 { label: 'About Farmers Market', href: '/about', internal: true },
                 { label: 'How It Works', href: '/#how-it-works', internal: false },
-                { label: 'Partner Farms', href: '/signup', internal: true },
-                { label: 'Careers', href: '/signup', internal: true },
-                { label: 'Blog', href: '/signup', internal: true },
+                { label: 'Partner Farms', href: '/vendor-login', internal: true },
+                { label: 'Careers', href: '/about', internal: true },
+                { label: 'Blog', href: '/#products', internal: false },
               ].map((link) => (
                 <li key={link.label}>
                   {link.internal ? (
@@ -94,8 +94,8 @@ const Footer = () => {
             <h4 className="font-body font-bold text-xs text-secondary-container tracking-widest uppercase mb-5">Support</h4>
             <ul className="flex flex-col gap-2">
               {[
-                { label: 'Help Centre', href: '/signup', internal: true },
-                { label: 'Track Order', href: '/signup', internal: true },
+                { label: 'Help Centre', href: '/contact', internal: true },
+                { label: 'Track Order', href: '/login', internal: true },
                 { label: 'Contact Us', href: '/contact', internal: true },
                 { label: 'Delivery Info', href: '/#delivery', internal: false },
                 { label: 'Terms of Service', href: '/terms', internal: true },

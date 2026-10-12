@@ -19,8 +19,8 @@ import { getSession, clearSession } from '../utils/session';
 import { enqueue } from '../utils/offlineQueue';
 import { mockRequest, mockUpload } from './mock';
 
-/** Backend connection is entirely disabled — every request is served by the in-memory mock layer in mock.js */
-const DEMO_MODE = true;
+/** Backend connection mode: Set VITE_USE_MOCK=true (or legacy VITE_DEMO_MODE=true) to run offline, otherwise connect to live FastAPI backend. */
+const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -127,6 +127,12 @@ async function request(path, options = {}, retryOpts = {}) {
     headers['Authorization'] = `Bearer ${session.token}`;
   }
 
+  // Idempotency for non-idempotent writes: prevents duplicate orders/charges on retry
+  const method = (options.method || 'GET').toUpperCase();
+  if (['POST', 'PATCH'].includes(method) && (path.startsWith('/orders') || path.startsWith('/wallet') || path.startsWith('/disputes'))) {
+    headers['Idempotency-Key'] = options.idempotencyKey || (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  }
+
   // Build the full URL; handle query params in `options.params`
   let url = `${BASE_URL}${path}`;
   if (options.params) {
@@ -178,7 +184,8 @@ async function request(path, options = {}, retryOpts = {}) {
         throw networkErr;
       }
 
-      // Handle 401 — session expired / invalid token (never retry)
+      // Handle 401 — session expired / invalid token (never retry).
+      // Always clear: demo/mock tokens must not persist stale sessions either.
       if (response.status === 401) {
         clearSession();
         window.dispatchEvent(new CustomEvent('auth:expired'));
@@ -270,7 +277,7 @@ async function upload(path, formData) {
     throw { status: 401, detail: 'Session expired.' };
   }
 
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw { status: response.status, detail: data?.detail || 'Upload failed', data };
   }
@@ -342,7 +349,7 @@ const api = {
     list: (filters = {}) => request('/products/', { params: filters }),
 
     /** Get a single product by ID. */
-    get: (id) => request(`/products/${id}`),
+    get: (id) => request(`/products/${encodeURIComponent(id)}`),
 
     /**
      * Create a new product listing (vendor/admin).
@@ -355,10 +362,10 @@ const api = {
      * @param {string} id
      * @param {{ name?: string, category?: string, price?: number, stock?: number, origin?: string, description?: string, image_url?: string }} updates
      */
-    update: (id, updates) => request(`/products/${id}`, { method: 'PATCH', body: updates }),
+    update: (id, updates) => request(`/products/${encodeURIComponent(id)}`, { method: 'PATCH', body: updates }),
 
     /** Delete a product. */
-    delete: (id) => request(`/products/${id}`, { method: 'DELETE' }),
+    delete: (id) => request(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
     /**
      * Update product image URL.
@@ -366,7 +373,7 @@ const api = {
      * @param {string} imageUrl - public URL from POST /uploads/image
      */
     updateImage: (id, imageUrl) =>
-      request(`/products/${id}/image`, { method: 'PATCH', body: { image_url: imageUrl } }),
+      request(`/products/${encodeURIComponent(id)}/image`, { method: 'PATCH', body: { image_url: imageUrl } }),
 
     /**
      * Update product status (admin only).
@@ -375,7 +382,7 @@ const api = {
      * @param {string} [reason]
      */
     updateStatus: (id, status, reason) =>
-      request(`/products/${id}/status`, { method: 'PATCH', body: { status, reason } }),
+      request(`/products/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status, reason } }),
   },
 
   // ─────────────── Orders ───────────────
@@ -384,7 +391,7 @@ const api = {
     list: () => request('/orders/'),
 
     /** Get a single order by ID. */
-    get: (id) => request(`/orders/${id}`),
+    get: (id) => request(`/orders/${encodeURIComponent(id)}`),
 
     /**
      * Place a new order (customer only).
@@ -399,7 +406,7 @@ const api = {
      * @param {string} [note]
      */
     updateStatus: (id, status, note) =>
-      request(`/orders/${id}/status`, { method: 'PATCH', body: { status, note } }),
+      request(`/orders/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status, note } }),
   },
 
   // ─────────────── Vendors ───────────────
@@ -408,7 +415,7 @@ const api = {
     list: () => request('/vendors/'),
 
     /** Get a vendor's public profile and approved products. */
-    get: (id) => request(`/vendors/${id}`),
+    get: (id) => request(`/vendors/${encodeURIComponent(id)}`),
 
     /** Get the authenticated vendor's own profile. */
     getMyProfile: () => request('/vendors/me/profile'),
@@ -426,7 +433,7 @@ const api = {
      * @param {{ full_name?: string, display_name?: string, bio?: string, farm_name?: string, location?: string, email?: string, phone?: string, rating?: number, status?: string }} updates
      */
     update: (id, updates) =>
-      request(`/vendors/${id}`, { method: 'PATCH', body: updates }),
+      request(`/vendors/${encodeURIComponent(id)}`, { method: 'PATCH', body: updates }),
 
     /**
      * Update vendor status (admin only).
@@ -435,7 +442,7 @@ const api = {
      * @param {string} [reason]
      */
     updateStatus: (id, status, reason) =>
-      request(`/vendors/${id}/status`, { method: 'PATCH', body: { status, reason } }),
+      request(`/vendors/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status, reason } }),
   },
 
   // ─────────────── Admin ───────────────
@@ -515,6 +522,13 @@ const api = {
      * @returns {Promise<{ url: string, path: string }>}
      */
     productImage: (file) => {
+      const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowed.includes(file?.type)) {
+        return Promise.reject({ status: 400, detail: 'Only JPEG, PNG, or WebP images are allowed.' });
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        return Promise.reject({ status: 400, detail: 'Image must be under 5 MB.' });
+      }
       const formData = new FormData();
       formData.append('file', file);
       return upload('/uploads/image', formData);
@@ -568,11 +582,11 @@ const api = {
      * @param {{ name?: string, phone?: string, hub?: string, status?: string }} updates
      */
     updateRider: (id, updates) =>
-      request(`/logistics/riders/${id}`, { method: 'PATCH', body: updates }),
+      request(`/logistics/riders/${encodeURIComponent(id)}`, { method: 'PATCH', body: updates }),
 
     /** Remove a rider by ID. */
     removeRider: (id) =>
-      request(`/logistics/riders/${id}`, { method: 'DELETE' }),
+      request(`/logistics/riders/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
     /**
      * Assign a rider to an in-transit order.
@@ -580,7 +594,19 @@ const api = {
      * @param {string} orderId
      */
     assignRider: (riderId, orderId) =>
-      request(`/logistics/riders/${riderId}/assign`, { method: 'POST', body: { order_id: orderId } }),
+      request(`/logistics/riders/${encodeURIComponent(riderId)}/assign`, { method: 'POST', body: { order_id: orderId } }),
+
+    /**
+     * Verify or reject courier KYC onboarding documents.
+     * @param {string} riderId
+     * @param {{ status: 'Verified' | 'Rejected', reason?: string }} payload
+     */
+    verifyRiderKYC: (riderId, payload) =>
+      request(`/logistics/riders/${encodeURIComponent(riderId)}/verify`, { method: 'PATCH', body: payload }),
+
+    /** Get current authenticated rider's KYC data */
+    getRiderKYC: () =>
+      request('/logistics/rider/kyc'),
   },
 
   // ─────────────── Disputes ───────────────
@@ -595,7 +621,7 @@ const api = {
     list: () => request('/disputes/'),
 
     /** Get a single dispute with notes and evidence. */
-    get: (id) => request(`/disputes/${id}`),
+    get: (id) => request(`/disputes/${encodeURIComponent(id)}`),
 
     /**
      * Add a note to a dispute.
@@ -603,7 +629,7 @@ const api = {
      * @param {string} noteText
      */
     addNote: (disputeId, noteText) =>
-      request(`/disputes/${disputeId}/notes`, { method: 'POST', body: { note_text: noteText } }),
+      request(`/disputes/${encodeURIComponent(disputeId)}/notes`, { method: 'POST', body: { note_text: noteText } }),
 
     /**
      * Add evidence to a dispute.
@@ -611,7 +637,7 @@ const api = {
      * @param {{ file_url?: string, file_path?: string, file_type?: string, description?: string }} evidence
      */
     addEvidence: (disputeId, evidence) =>
-      request(`/disputes/${disputeId}/evidence`, { method: 'POST', body: evidence }),
+      request(`/disputes/${encodeURIComponent(disputeId)}/evidence`, { method: 'POST', body: evidence }),
 
     /**
      * Resolve a dispute (admin only).
@@ -620,7 +646,7 @@ const api = {
      * @param {string} notes
      */
     resolve: (disputeId, outcome, notes) =>
-      request(`/disputes/${disputeId}/resolve`, {
+      request(`/disputes/${encodeURIComponent(disputeId)}/resolve`, {
         method: 'PATCH',
         body: { resolution_outcome: outcome, resolution_notes: notes },
       }),

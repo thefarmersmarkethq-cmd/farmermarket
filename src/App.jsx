@@ -260,6 +260,19 @@ function App() {
               </AuthGuard>
             }
           />
+          <Route path="/pricing" element={<Navigate to="/#pricing" replace />} />
+          <Route path="/browse" element={<Navigate to="/dashboard/customer/browse" replace />} />
+          <Route path="/marketplace" element={<Navigate to="/dashboard/customer/browse" replace />} />
+          <Route path="/orders" element={<Navigate to="/dashboard/customer/orders" replace />} />
+          <Route path="/track" element={<Navigate to="/dashboard/customer/orders" replace />} />
+          <Route path="/tracking" element={<Navigate to="/dashboard/customer/orders" replace />} />
+          <Route path="/help" element={<Navigate to="/contact" replace />} />
+          <Route path="/faq" element={<Navigate to="/about" replace />} />
+          <Route path="/vendor" element={<Navigate to="/vendor-login" replace />} />
+          <Route path="/admin" element={<Navigate to="/admin-login" replace />} />
+          <Route path="/logistics" element={<Navigate to="/logist-login" replace />} />
+          <Route path="/dispatch" element={<Navigate to="/logist-login" replace />} />
+          <Route path="/rider" element={<Navigate to="/rider-login" replace />} />
           <Route path="/unauthorised" element={<Unauthorised />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

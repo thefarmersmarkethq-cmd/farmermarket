@@ -11,8 +11,8 @@ import { create } from 'zustand';
 import { getSession, setSession, clearSession } from '../utils/session';
 import api from '../services/api';
 
-//** Offline mode — backend connection is entirely disabled. */
-const DEMO_MODE = true;
+//** Backend connection mode: Set VITE_USE_MOCK=true (or legacy VITE_DEMO_MODE=true) to run offline, otherwise connect to live FastAPI backend. */
+const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
 const DEMO_ROLE = (import.meta.env.VITE_DEMO_ROLE || 'customer').toLowerCase();
 
 const useAuthStore = create((set, get) => ({
@@ -68,22 +68,59 @@ const useAuthStore = create((set, get) => ({
 
     try {
       const userData = await api.auth.me();
+      if (!userData || !userData.role) {
+        throw { status: 401, detail: 'Invalid session response.' };
+      }
       set({
         isAuthenticated: true,
         isAuthLoading: false,
         user: userData,
         email: userData.email || session.email,
-        role: userData.role || session.role,
-        token: session.token || 'demo-jwt-token',
+        // Trust server role only — never fall back to forged localStorage role
+        role: userData.role,
+        token: session.token,
+        offline: false,
       });
-    } catch {
-      // Offline fallback: keep local session
+    } catch (err) {
+      // 401/403 = expired or invalid — must clear, never keep fake session
+      if (err && (err.status === 401 || err.status === 403)) {
+        clearSession();
+        set({
+          isAuthenticated: false,
+          role: null,
+          email: '',
+          token: null,
+          user: null,
+          isAuthLoading: false,
+          offline: false,
+        });
+        return;
+      }
+      // True offline (status 0 / network error): keep local session but flag it
+      if (err && err.status === 0) {
+        set({
+          isAuthenticated: true,
+          isAuthLoading: false,
+          user: { email: session.email, role: session.role, full_name: session.name || 'Demo User' },
+          email: session.email,
+          role: session.role,
+          token: session.token,
+          offline: true,
+        });
+        return;
+      }
+      // Other server errors (500/503 e.g. Supabase down): do NOT authenticate.
+      // Clear loading so UI can show a proper "backend down" error instead of fake success.
+      clearSession();
       set({
-        isAuthenticated: true,
+        isAuthenticated: false,
+        role: null,
+        email: '',
+        token: null,
+        user: null,
         isAuthLoading: false,
-        user: { email: session.email, role: session.role, full_name: session.name || 'Demo User' },
-        email: session.email,
-        role: session.role,
+        offline: false,
+        authError: err?.detail || 'Unable to validate session. Please try again.',
       });
     }
   },
@@ -105,40 +142,29 @@ const useAuthStore = create((set, get) => ({
    * @param {'customer'|'vendor'|'admin'|'logist'} roleHint - expected role
    */
   login: async (credentials, roleHint = 'customer') => {
-    try {
-      // Send expected_role so the backend/mock knows the intended role
-      const res = await api.auth.login({ ...credentials, expected_role: roleHint });
-      const userRole = res.user?.role || roleHint;
-      const token = res.access_token || 'demo-jwt-token';
-      const email = res.user?.email || credentials.email;
-      const fullName = res.user?.full_name || 'Demo User';
-
-      setSession({ role: userRole, email, name: fullName }, token);
-      set({
-        isAuthenticated: true,
-        role: userRole,
-        email,
-        token,
-        user: res.user || { role: userRole, email, full_name: fullName },
-        isAuthLoading: false,
-      });
-    } catch (error) {
-      console.warn("Backend login bypassed for offline mode.", error);
-      const userRole = roleHint;
-      const email = credentials.email || 'demo@farmconnect.ng';
-      const token = 'demo-jwt-token';
-      const user = { email, role: userRole, full_name: 'Demo User' };
-      setSession({ role: userRole, email, name: 'Demo User' }, token);
-      set({
-        isAuthenticated: true,
-        role: userRole,
-        email,
-        token,
-        user,
-        isAuthLoading: false,
-      });
-      return { access_token: token, user };
+    set({ isAuthLoading: true, authError: null });
+    // Send expected_role so the backend/mock knows the intended role
+    const res = await api.auth.login({ ...credentials, expected_role: roleHint });
+    if (!res || !res.access_token) {
+      set({ isAuthLoading: false, authError: 'Login failed: no access token returned.' });
+      throw { status: 500, detail: 'Login failed: no access token returned.' };
     }
+    const userRole = res.user?.role || roleHint;
+    const token = res.access_token;
+    const email = res.user?.email || credentials.email;
+    const fullName = res.user?.full_name || 'Demo User';
+
+    setSession({ role: userRole, email, name: fullName }, token);
+    set({
+      isAuthenticated: true,
+      role: userRole,
+      email,
+      token,
+      user: res.user || { role: userRole, email, full_name: fullName },
+      isAuthLoading: false,
+      offline: false,
+    });
+    return res;
   },
 
   /**

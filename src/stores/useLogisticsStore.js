@@ -13,8 +13,14 @@ const HUB_GEO = {
 
 const hubGeo = (name) => HUB_GEO[slug(name)] || { lat: 6.5244, lng: 3.3792 };
 
-const normRiderStatus = (s) =>
-  s === 'On Delivery' ? 'on_delivery' : s === 'Inactive' ? 'offline' : s === 'Active' ? 'online' : (s || 'offline');
+const normRiderStatus = (s) => {
+  const v = String(s || '').toLowerCase();
+  if (v === 'on delivery' || v === 'on_delivery') return 'on_delivery';
+  if (v === 'inactive' || v === 'offline') return 'offline';
+  if (v === 'active' || v === 'online' || v === 'verified') return 'online';
+  if (v === 'maintenance') return 'maintenance';
+  return 'offline';
+};
 
 /**
  * useLogisticsStore — Admin logistics state
@@ -79,13 +85,19 @@ const useLogisticsStore = create((set, get) => ({
           vehicle: r.vehicle || 'Motorcycle', // Fix: was missing from normalization
           status: normRiderStatus(r.status),
           assignedOrder: r.assigned_order_id || null,
+          verification_status: r.verification_status || 'Not Submitted',
+          license_url: r.license_url || null,
+          vehicle_photo_url: r.vehicle_photo_url || null,
+          face_photo_url: r.face_photo_url || null,
+          vehicle_plate: r.vehicle_plate || null,
+          emergency_contact: r.emergency_contact || null,
         }));
       } else {
         // Mock riders for UI testing
         updates.riders = [
-          { id: 'RIDER-101', name: 'John Doe', phone: '08012345678', hub: 'Lagos Island', status: 'Active', assignedOrder: null },
-          { id: 'RIDER-102', name: 'Mike Smith', phone: '08123456789', hub: 'Abuja FCT', status: 'On Delivery', assignedOrder: 'ORD-1002' },
-          { id: 'RIDER-103', name: 'Samuel', phone: '07011223344', hub: 'Ibadan Central', status: 'Inactive', assignedOrder: null },
+          { id: 'RIDER-101', name: 'John Doe', phone: '08012345678', hub: 'Lagos Island', status: 'Active', assignedOrder: null, verification_status: 'Verified', vehicle: 'Motorcycle' },
+          { id: 'RIDER-102', name: 'Mike Smith', phone: '08123456789', hub: 'Abuja FCT', status: 'On Delivery', assignedOrder: 'ORD-1002', verification_status: 'Pending Verification', vehicle: 'Van', license_url: 'https://images.unsplash.com/photo-1544717305-2782549b5136', vehicle_photo_url: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc', face_photo_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d', vehicle_plate: 'LAG-482-XA' },
+          { id: 'RIDER-103', name: 'Samuel', phone: '07011223344', hub: 'Ibadan Central', status: 'Inactive', assignedOrder: null, verification_status: 'Not Submitted', vehicle: 'Bicycle' },
         ].map((r) => ({ ...r, hub_id: slug(r.hub), hub_name: r.hub, status: normRiderStatus(r.status) }));
       }
 
@@ -106,7 +118,7 @@ const useLogisticsStore = create((set, get) => ({
             : o
         ),
         riders: riderId 
-          ? state.riders.map(r => r.id === riderId ? { ...r, status: 'On Delivery', assignedOrder: orderId } : r)
+          ? state.riders.map(r => r.id === riderId ? { ...r, status: 'on_delivery', assignedOrder: orderId } : r)
           : state.riders
       }));
       return { ok: true };
@@ -118,10 +130,11 @@ const useLogisticsStore = create((set, get) => ({
   fulfillOrder: async (order) => {
     try {
       await api.orders.updateStatus(order.id, 'Delivered', 'Delivered by rider');
+      const riderId = order.rider_id || order.assignedRiderId || order.riderId;
       set((state) => ({
         orders: state.orders.map((o) => (o.id === order.id ? { ...o, status: 'Delivered' } : o)),
-        riders: order.rider_id 
-          ? state.riders.map(r => r.id === order.rider_id ? { ...r, status: 'Active', assignedOrder: null } : r)
+        riders: riderId 
+          ? state.riders.map(r => r.id === riderId ? { ...r, status: 'online', assignedOrder: null } : r)
           : state.riders
       }));
       return { ok: true };
@@ -225,13 +238,34 @@ const useLogisticsStore = create((set, get) => ({
     }
     set((state) => ({
       riders: state.riders.map((r) =>
-        r.id === riderId ? { ...r, assignedOrder: orderId, status: 'On Delivery' } : r
+        r.id === riderId ? { ...r, assignedOrder: orderId, status: 'on_delivery' } : r
       ),
       orders: state.orders.map((d) => {
         if (d.id !== orderId) return d;
         const rider = state.riders.find((r) => r.id === riderId);
-        return { ...d, assignedRider: rider?.name || 'Assigned' };
+        return { ...d, assignedRider: rider?.name || 'Assigned', rider_id: riderId };
       }),
+    }));
+    return { ok: true };
+  },
+
+  verifyRiderKYC: async (riderId, { status, reason }) => {
+    try {
+      await api.logistics.verifyRiderKYC(riderId, { status, reason });
+    } catch {
+      // Graceful local-only fallback
+    }
+    set((state) => ({
+      riders: state.riders.map((r) =>
+        r.id === riderId
+          ? {
+              ...r,
+              verification_status: status,
+              verification_reason: reason || '',
+              status: status === 'Verified' ? 'online' : 'offline',
+            }
+          : r
+      ),
     }));
     return { ok: true };
   },

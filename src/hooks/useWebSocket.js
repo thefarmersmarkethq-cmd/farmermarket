@@ -18,7 +18,8 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { getToken } from '../utils/session';
 
 const BASE_WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
-const DEMO_MODE = true;
+// Offline mock mode shares the same flag as api.js so WS and REST stay in sync.
+const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
 
 /** Reconnection delays (ms) */
 const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 16000];
@@ -58,10 +59,15 @@ export function useWebSocket(endpoint, opts = {}) {
   const [lastMessage, setLastMessage] = useState(null);
   const [error, setError] = useState(null);
 
-  /** Build the full WebSocket URL with token */
+  /** Build the full WebSocket URL with token.
+   * NOTE: token-in-query leaks to logs/history. Backend should migrate to a
+   * ticket/cookie or Sec-WebSocket-Protocol header; query kept for compat.
+   */
   const buildUrl = useCallback(() => {
     const token = getToken();
-    if (!token) return null;
+    // Skip demo/mock tokens — they are not valid backend JWTs
+    if (!token || token === 'demo-jwt-token' || token.startsWith('mock')) return null;
+    if (!endpoint) return null;
     return `${BASE_WS_URL}${endpoint}?token=${encodeURIComponent(token)}`;
   }, [endpoint]);
 

@@ -49,9 +49,12 @@ const LogistDashboard = () => {
     orders, hubs, riders,
     loading, error,
     fetchLogisticsData,
-    assignRider, addRider, updateRider, deleteRider,
+    assignRider, addRider, updateRider, removeRider,
+    verifyRiderKYC,
     fulfillOrder,
   } = useLogisticsStore();
+  // Alias: LogistRidersTab expects onDeleteRider prop name
+  const deleteRider = removeRider;
 
   const {
     deliveries, selectedId,
@@ -94,14 +97,18 @@ const LogistDashboard = () => {
     () => deliveries.filter((d) => d.status === 'Processing'),
     [deliveries]
   );
-  const handleAssign = (orderId, riderId) => {
-    assignRider(riderId, orderId);
+  const handleAssign = async (orderId, riderId) => {
+    const res = await assignRider(riderId, orderId);
+    if (res?.ok === false) return;
     assignRiderTrack(orderId, riderId, riders.find((r) => r.id === riderId)?.name);
   };
 
   const handleMarkDelivered = async (id) => {
     try {
-      await fulfillOrder({ id });
+      // Pass full order so fulfillOrder can free the assigned rider
+      const order = orders.find((o) => o.id === id) || { id };
+      const res = await fulfillOrder(order);
+      if (res?.ok === false) return;
       markDelivered(id);
     } catch {}
   };
@@ -178,7 +185,7 @@ const LogistDashboard = () => {
         onRetry={refreshAll}
       />
     ),
-    fleet: <LogistRidersTab riders={riders} hubs={hubs} loading={loading} error={error} onAddRider={addRider} onUpdateRider={updateRider} onDeleteRider={deleteRider} onRetry={fetchLogisticsData} readOnly={false} />,
+    fleet: <LogistRidersTab riders={riders} hubs={hubs} loading={loading} error={error} onAddRider={addRider} onUpdateRider={updateRider} onDeleteRider={deleteRider} onVerifyKYC={verifyRiderKYC} onRetry={fetchLogisticsData} readOnly={false} />,
     profile: <LogistProfileTab hubs={hubs} profile={{ name: user?.full_name || 'Dispatch Lead', email: user?.email || 'dispatch@farmconnect.ng', phone: user?.phone || '+234 801 000 0000', hub_id: hubs[0]?.id || '' }} />,
   };
 
@@ -223,7 +230,7 @@ const LogistDashboard = () => {
               </div>
               <div className="w-px h-6 bg-outline-variant/40" />
               <div>
-                <p className="font-display font-bold text-on-surface text-base leading-none">{riders.filter((r) => r.status === 'online').length}</p>
+                <p className="font-display font-bold text-on-surface text-base leading-none">{riders.filter((r) => r.status === 'online' || r.status === 'Active').length}</p>
                 <p className="text-[10px] text-on-surface-variant font-medium mt-0.5">Available</p>
               </div>
             </div>

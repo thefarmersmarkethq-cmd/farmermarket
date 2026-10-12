@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Skeleton from '../ui/Skeleton';
@@ -250,6 +251,8 @@ const AccountTab = () => {
     securityAlerts: true,
   });
   const [notifSaving, setNotifSaving] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const navigate = useNavigate();
 
   const toggleNotif = (key) => {
     setNotifPrefs(prev => ({ ...prev, [key]: !prev[key] }));
@@ -619,7 +622,7 @@ const AccountTab = () => {
               <section className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-red-500/10">
                 <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-2">Danger Zone</h3>
                 <p className="font-body text-sm text-on-surface-variant font-medium mb-8">Once you delete your account, there is no going back. Please be certain.</p>
-                <Button variant="ghost" className="!text-error !border-error/20 hover:!bg-error/5" onClick={() => showToast('Account deletion protection active. Contact support to proceed.', 'warning')}>Delete My Account</Button>
+                <Button variant="ghost" className="!text-error !border-error/20 hover:!bg-error/5" onClick={() => setShowDeleteModal(true)}>Delete My Account</Button>
               </section>
             </div>
           )}
@@ -755,6 +758,43 @@ const AccountTab = () => {
           </section>
         </div>
       </div>
+
+      {/* ── Delete Account & Support Modal ───────────────────────────────── */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowDeleteModal(false)} />
+          <div className="relative bg-white w-full max-w-md rounded-3xl p-8 shadow-level-3 border border-outline-variant/30 z-10 animate-in zoom-in-95 duration-200 text-left">
+            <div className="w-12 h-12 rounded-2xl bg-error/10 text-error flex items-center justify-center mb-5">
+              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            </div>
+            <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-2">Delete Account Request</h3>
+            <p className="font-body text-sm text-on-surface-variant leading-relaxed mb-6 font-medium">
+              To protect your wallet balance and active farm orders, account deletion requires administrative verification. Contact our support desk to process your request within 24 hours.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <Button
+                variant="ghost"
+                size="md"
+                className="flex-1 font-bold"
+                onClick={() => setShowDeleteModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                className="flex-1 font-bold !bg-primary text-white"
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  navigate('/contact');
+                }}
+              >
+                Contact Support
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

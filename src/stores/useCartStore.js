@@ -5,7 +5,6 @@
  * Also manages isCartOpen for the CartDrawer.
  */
 import { create } from 'zustand';
-import { generateId } from '../utils/format';
 import api from '../services/api';
 import useAuthStore from './useAuthStore';
 
@@ -16,7 +15,7 @@ const useCartStore = create((set, get) => ({
 
   // ── Computed ───────────────────────────────────────────────────────────
   getCartCount: () => get().cartItems.reduce((sum, item) => sum + item.quantity, 0),
-  getCartSubtotal: () => get().cartItems.reduce((sum, item) => sum + item.priceValue * item.quantity, 0),
+  getCartSubtotal: () => get().cartItems.reduce((sum, item) => sum + (Number(item.priceValue) || 0) * item.quantity, 0),
 
   // ── Actions ────────────────────────────────────────────────────────────
 
@@ -92,6 +91,9 @@ const useCartStore = create((set, get) => ({
    */
   checkout: async (deliveryFee, deliveryAddress, deliveryType) => {
     const state = get();
+    if (state.cartItems.length === 0) {
+      throw { status: 400, detail: 'Cart is empty.' };
+    }
     const subtotal = state.getCartSubtotal();
     const grandTotal = subtotal + deliveryFee;
 
@@ -101,6 +103,7 @@ const useCartStore = create((set, get) => ({
       unit_price: item.priceKobo || Math.round(Number(item.priceValue || 0) * 100),
     }));
 
+    // Place order — on failure propagate error and KEEP cart (never fake success)
     const res = await api.orders.place({
       items,
       delivery_address: deliveryAddress || 'Default Address, Lagos',
@@ -108,7 +111,7 @@ const useCartStore = create((set, get) => ({
     });
 
     const newOrder = {
-      id: res.order_id || `#FM-${generateId()}`,
+      id: res?.order_id || res?.id,
       date: 'Just now',
       status: 'Processing',
       badge: 'bg-surface text-on-surface-variant',
@@ -125,7 +128,7 @@ const useCartStore = create((set, get) => ({
       ],
     };
 
-    // Clear cart
+    // Clear cart only on confirmed backend success
     set({ cartItems: [], isCartOpen: false });
 
     return newOrder;
@@ -156,8 +159,12 @@ const useCartStore = create((set, get) => ({
       delivery_type: 'standard',
     });
 
+    if (!res?.order_id && !res?.id) {
+      throw { status: 500, detail: 'Order placement failed: no order id returned.' };
+    }
+
     return {
-      orderId: res.order_id || `#FM-${generateId()}`,
+      orderId: res?.order_id || res?.id,
       total: totalNaira,
       productName: product.name,
       quantity,

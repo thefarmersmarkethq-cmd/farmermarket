@@ -49,11 +49,34 @@ function writeQueue(items) {
 
 /**
  * Add a request to the offline queue.
+ * Only mutating methods are queued; sensitive fields are stripped.
  * @param {{ method: string, url: string, body?: any }} request
  */
+const SENSITIVE_KEYS = ['password', 'new_password', 'otp_code', 'otp', 'token'];
+const sanitize = (body) => {
+  if (!body || typeof body !== 'object') return body;
+  const copy = { ...body };
+  for (const k of SENSITIVE_KEYS) delete copy[k];
+  return copy;
+};
+
 export function enqueue(request) {
-  // Backend disabled — mock layer handles all requests in-memory
-  return;
+  const method = (request.method || 'GET').toUpperCase();
+  if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(method)) return;
+  try {
+    const queue = readQueue();
+    if (queue.length >= 50) queue.shift();
+    queue.push({
+      id: globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      method,
+      url: request.url,
+      body: sanitize(request.body),
+      timestamp: Date.now(),
+    });
+    writeQueue(queue);
+  } catch {
+    // ignore storage errors
+  }
 }
 
 /** Remove a completed item by its id */
@@ -67,7 +90,30 @@ function dequeue(id) {
  * on first failure the remaining items are kept for a future retry.
  */
 export async function processQueue() {
-  return { replayed: 0, failed: 0 };
+  const queue = readQueue();
+  if (queue.length === 0) return { replayed: 0, failed: 0 };
+  const token = getToken();
+  let replayed = 0;
+  const base = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+  for (const item of [...queue]) {
+    try {
+      const res = await fetch(`${base}${item.url}`, {
+        method: item.method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: item.body ? JSON.stringify(item.body) : undefined,
+      });
+      if (!res.ok) break;
+      dequeue(item.id);
+      replayed += 1;
+    } catch {
+      break;
+    }
+  }
+  const remaining = readQueue().length;
+  return { replayed, failed: remaining };
 }
 
 /** Get the current number of pending items */

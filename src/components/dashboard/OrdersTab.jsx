@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Skeleton from '../ui/Skeleton';
@@ -10,6 +10,7 @@ import useWebSocket from '../../hooks/useWebSocket';
 import useTrackingStore from '../../stores/useTrackingStore';
 import LiveMap from '../tracking/LiveMap';
 import { formatCurrency } from '../../utils/format';
+import ReportDisputeModal from './ReportDisputeModal';
 
 const OrdersTab = ({ onNavigate }) => {
   const selectedOrderForTracking = useOrderStore((s) => s.selectedOrderForTracking);
@@ -27,6 +28,7 @@ const OrdersTab = ({ onNavigate }) => {
   const clearOrdersError = useOrderStore((s) => s.clearOrdersError);
   const fetchCustomerOrders = useOrderStore((s) => s.fetchCustomerOrders);
   const filteredOrders = getFilteredOrders();
+  const [disputeOrder, setDisputeOrder] = useState(null);
 
   // ── Shared live-goods tracking (customer "Track Order" view) ──────────
   const trackOrder = useTrackingStore((s) => s.trackOrder);
@@ -65,8 +67,9 @@ const OrdersTab = ({ onNavigate }) => {
       );
       store.setOrders(updatedOrders);
 
-      // Update tracked order details
-      setSelectedOrderForTracking((prev) => (prev ? { ...prev, status: wsMessage.status } : null));
+      // Update tracked order details (setter takes an object, not an updater fn)
+      const current = useOrderStore.getState().selectedOrderForTracking;
+      setSelectedOrderForTracking(current ? { ...current, status: wsMessage.status } : null);
     }
   }, [wsMessage, selectedOrderForTracking?.id, setSelectedOrderForTracking, showToast]);
 
@@ -213,8 +216,8 @@ const OrdersTab = ({ onNavigate }) => {
               </div>
 
               <div className="flex flex-col gap-3 py-4 border-t border-b border-surface/60">
-                {order.items.map((item) => (
-                  <div key={`${order.id}-${item.name}`} className="flex justify-between items-center">
+                {order.items.map((item, idx) => (
+                  <div key={`${order.id}-${item.id || item.name}-${idx}`} className="flex justify-between items-center">
                     <p className="font-body text-sm text-on-surface">
                       <span className="font-medium">{item.qty}</span> × {item.name} <span className="text-on-surface-variant font-light ml-1">({formatCurrency(item.price)})</span>
                     </p>
@@ -258,12 +261,31 @@ const OrdersTab = ({ onNavigate }) => {
                       Track Order
                     </button>
                   )}
+                  {order.status !== 'Cancelled' && (
+                    <button
+                      onClick={() => setDisputeOrder(order)}
+                      type="button"
+                      className="font-body text-sm text-amber-700 font-medium hover:text-error outline-none focus-visible:ring-2 focus-visible:ring-secondary-container rounded-sm px-2 min-h-[44px] flex items-center cursor-pointer"
+                    >
+                      Report Issue
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
           ))}
         </div>
       )}
+
+      {/* Dispute Reporting Modal */}
+      <ReportDisputeModal
+        order={disputeOrder}
+        isOpen={!!disputeOrder}
+        onClose={() => setDisputeOrder(null)}
+        onDisputeCreated={() => {
+          fetchCustomerOrders();
+        }}
+      />
     </div>
   );
 };
