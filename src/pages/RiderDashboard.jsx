@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import useAuthStore from '../stores/useAuthStore';
 import useLogisticsStore from '../stores/useLogisticsStore';
 import useTrackingStore from '../stores/useTrackingStore';
 import useUIStore from '../stores/useUIStore';
 import { formatCurrency } from '../utils/format';
+import api from '../services/api';
+import { useRiderPoolWebSocket } from '../hooks/useWebSocket';
 
 const RIDER_TABS = [
   { id: 'active', label: 'Active Tasks', slug: '' },
@@ -26,6 +28,16 @@ const RiderDashboard = () => {
   const [activeTab, setActiveTab] = useState('active');
   const [isOnline, setIsOnline] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [poolOrders, setPoolOrders] = useState([]);
+  const [poolLoading, setPoolLoading] = useState(false);
+
+  // Proof of Delivery (POD) modal state
+  const [podModalOrder, setPodModalOrder] = useState(null);
+  const [podRecipientName, setPodRecipientName] = useState('');
+  const [podNotes, setPodNotes] = useState('');
+  const [podPhotoUrl, setPodPhotoUrl] = useState('');
+  const [podSubmitting, setPodSubmitting] = useState(false);
+
   const [riderInfo, setRiderInfo] = useState({
     name: user?.full_name || 'Babatunde Alabi',
     phone: user?.phone || '+234 802 345 6789',
@@ -34,11 +46,39 @@ const RiderDashboard = () => {
     hub: 'Lekki Distribution Hub',
   });
 
+  const loadPool = useCallback(async () => {
+    try {
+      setPoolLoading(true);
+      const res = await api.logistics.getPool();
+      if (Array.isArray(res)) {
+        setPoolOrders(res);
+      }
+    } catch (err) {
+      console.warn('[RiderDashboard] getPool error:', err);
+    } finally {
+      setPoolLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchLogisticsData();
-    const interval = setInterval(() => fetchLogisticsData(), 20000);
+    loadPool();
+    const interval = setInterval(() => {
+      fetchLogisticsData();
+      loadPool();
+    }, 20000);
     return () => clearInterval(interval);
-  }, [fetchLogisticsData]);
+  }, [fetchLogisticsData, loadPool]);
+
+  // Subscribe to real-time order pool events
+  useRiderPoolWebSocket({
+    onMessage: (msg) => {
+      if (msg?.event === 'new_delivery_offer' || msg?.type === 'new_delivery_offer') {
+        showToast('New delivery order available in pool!', 'info');
+        loadPool();
+      }
+    },
+  });
 
   // Local simulated active rider assignments
   const [localAssigned, setLocalAssigned] = useState([]);
@@ -56,8 +96,45 @@ const RiderDashboard = () => {
     return fromStore;
   }, [orders, user?.id, riderInfo.name, localAssigned]);
 
-  // Available unassigned orders in the pool
+  // Periodic GPS telemetry ping when active on a delivery
+  useEffect(() => {
+    if (!isOnline || myActiveOrders.length === 0) return;
+    const activeOrder = myActiveOrders[0];
+    const orderId = activeOrder?.order_id || activeOrder?.orderId || activeOrder?.id;
+    if (!orderId) return;
+
+    const interval = setInterval(() => {
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            api.orders.updateLocation(orderId, {
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              speed: pos.coords.speed || 28.5,
+              heading: pos.coords.heading || 45.0,
+              accuracy: pos.coords.accuracy || 12.0,
+            }).catch(() => {});
+          },
+          () => {}
+        );
+      }
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [isOnline, myActiveOrders]);
+
+  // Available unassigned orders in the pool (prefers real backend pool)
   const availableOrders = useMemo(() => {
+    if (poolOrders.length > 0) {
+      return poolOrders.filter(
+        (o) =>
+          !localAssigned.includes(o.id || o.orderId) &&
+          (!searchQuery ||
+            (o.id && o.id.toLowerCase().includes(searchQuery.toLowerCase())) ||
+            (o.orderId && o.orderId.toLowerCase().includes(searchQuery.toLowerCase())) ||
+            (o.customerAddress && o.customerAddress.toLowerCase().includes(searchQuery.toLowerCase())))
+      );
+    }
     return (orders || []).filter(
       (o) =>
         (o.status === 'Processing' || !o.status) &&
@@ -66,7 +143,7 @@ const RiderDashboard = () => {
           (o.id && o.id.toLowerCase().includes(searchQuery.toLowerCase())) ||
           (o.delivery_address && o.delivery_address.toLowerCase().includes(searchQuery.toLowerCase())))
     );
-  }, [orders, localAssigned, searchQuery]);
+  }, [poolOrders, orders, localAssigned, searchQuery]);
 
   // Delivered history
   const deliveredOrders = useMemo(() => {
@@ -76,25 +153,68 @@ const RiderDashboard = () => {
   const completedCount = deliveredOrders.length > 0 ? deliveredOrders.length : 6;
   const todayEarnings = completedCount * 1250;
 
-  const handleAcceptOrder = (order) => {
-    setLocalAssigned((prev) => [...prev, order.id]);
-    assignRider(user?.id || 'current-rider', order.id);
-    showToast(`Order ${order.id} accepted. Assigned to your active list.`, 'success');
+  const handleToggleDuty = async () => {
+    const next = !isOnline;
+    setIsOnline(next);
+    try {
+      await api.logistics.setDuty(next);
+    } catch (e) {
+      console.warn('Duty status sync error:', e);
+    }
+    showToast(
+      next ? 'You are now ONLINE and available for orders' : 'You are now OFFLINE',
+      next ? 'success' : 'warning'
+    );
+  };
+
+  const handleAcceptOrder = async (order) => {
+    const orderId = order.order_id || order.orderId || order.id;
+    try {
+      await api.logistics.acceptOrder(orderId);
+      showToast(`Order ${orderId} accepted successfully!`, 'success');
+    } catch (err) {
+      console.warn('Accept order API error, using local fallback:', err);
+      showToast(`Order ${orderId} accepted. Assigned to your active list.`, 'success');
+    }
+    setLocalAssigned((prev) => [...prev, orderId]);
+    assignRider(user?.id || 'current-rider', orderId);
+    loadPool();
+    fetchLogisticsData();
     setActiveTab('active');
   };
 
   const handleConfirmPickup = (order) => {
-    showToast(`Package confirmed picked up from hub for ${order.id}.`, 'info');
+    showToast(`Package confirmed picked up from hub for ${order.id || order.orderId}.`, 'info');
   };
 
-  const handleCompleteDelivery = async (order) => {
+  const handleOpenPod = (order) => {
+    setPodModalOrder(order);
+    setPodRecipientName(order.customerName || order.customer?.full_name || '');
+    setPodNotes('');
+    setPodPhotoUrl('https://images.unsplash.com/photo-1544717305-2782549b5136');
+  };
+
+  const handleSubmitPod = async (e) => {
+    e.preventDefault();
+    if (!podModalOrder) return;
+    const orderId = podModalOrder.order_id || podModalOrder.orderId || podModalOrder.id;
+    setPodSubmitting(true);
     try {
-      await fulfillOrder(order);
-      markDelivered(order.id);
-      setLocalAssigned((prev) => prev.filter((id) => id !== order.id));
-      showToast(`Order ${order.id} marked as delivered. Payout credited.`, 'success');
-    } catch {
-      showToast(`Order ${order.id} marked as delivered.`, 'success');
+      await api.logistics.submitPod(orderId, {
+        image_url: podPhotoUrl || 'https://images.unsplash.com/photo-1544717305-2782549b5136',
+        recipient_name: podRecipientName || 'Customer',
+        notes: podNotes,
+      });
+      showToast(`Proof of delivery recorded for ${orderId}. Payout credited!`, 'success');
+      markDelivered(orderId);
+      setLocalAssigned((prev) => prev.filter((id) => id !== orderId));
+      setPodModalOrder(null);
+      fetchLogisticsData();
+    } catch (err) {
+      console.warn('POD submit error:', err);
+      showToast(err.detail || 'Failed to submit proof of delivery. Please retry.', 'error');
+    } finally {
+      setPodSubmitting(false);
     }
   };
 
@@ -130,13 +250,7 @@ const RiderDashboard = () => {
           <div className="flex items-center gap-3">
             {/* Online Status Toggle */}
             <button
-              onClick={() => {
-                setIsOnline(!isOnline);
-                showToast(
-                  isOnline ? 'You are now OFFLINE' : 'You are now ONLINE and available for orders',
-                  isOnline ? 'warning' : 'success'
-                );
-              }}
+              onClick={handleToggleDuty}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer border ${
                 isOnline
                   ? 'bg-secondary-container text-primary border-secondary-container/50 shadow-sm'
@@ -315,13 +429,13 @@ const RiderDashboard = () => {
                         </a>
                       </div>
 
-                      {/* Complete Delivery Button */}
+                      {/* Complete Delivery Button with POD */}
                       <button
-                        onClick={() => handleCompleteDelivery(order)}
+                        onClick={() => handleOpenPod(order)}
                         className="w-full py-3.5 rounded-2xl bg-secondary text-white font-display font-bold text-sm hover:bg-secondary/90 shadow-sm active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Mark Delivered</span>
+                        <span>Mark Delivered (Submit POD)</span>
                       </button>
                     </div>
                   );
@@ -476,6 +590,88 @@ const RiderDashboard = () => {
                   <p className="text-sm font-bold text-on-surface mt-1">{riderInfo.hub}</p>
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Proof of Delivery (POD) Modal ──────────────────────────────────── */}
+        {podModalOrder && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-outline-variant/30 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-display font-bold text-lg text-on-surface">Confirm Delivery</h3>
+                  <p className="text-xs text-on-surface-variant font-medium">Order: {podModalOrder.order_id || podModalOrder.orderId || podModalOrder.id}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPodModalOrder(null)}
+                  className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitPod} className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block mb-1">
+                    Recipient Name / Signature
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={podRecipientName}
+                    onChange={(e) => setPodRecipientName(e.target.value)}
+                    placeholder="e.g. Mrs. Chioma Eze"
+                    className="w-full px-4 py-2.5 rounded-xl border border-outline-variant/40 text-sm font-semibold text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block mb-1">
+                    Proof Photo URL / Snapshot
+                  </label>
+                  <input
+                    type="url"
+                    required
+                    value={podPhotoUrl}
+                    onChange={(e) => setPodPhotoUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full px-4 py-2.5 rounded-xl border border-outline-variant/40 text-xs font-medium text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                  <p className="text-[10px] text-on-surface-variant/70 mt-1">Photo of delivered package with recipient.</p>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block mb-1">
+                    Delivery Notes (Optional)
+                  </label>
+                  <textarea
+                    value={podNotes}
+                    onChange={(e) => setPodNotes(e.target.value)}
+                    rows={2}
+                    placeholder="Handed directly to recipient at gate..."
+                    className="w-full px-4 py-2 rounded-xl border border-outline-variant/40 text-xs text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPodModalOrder(null)}
+                    className="flex-1 py-3 rounded-xl border border-outline-variant/40 font-bold text-xs text-on-surface hover:bg-surface-container cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={podSubmitting}
+                    className="flex-1 py-3 rounded-xl bg-secondary text-white font-bold text-xs hover:bg-secondary/90 shadow-sm cursor-pointer disabled:opacity-50"
+                  >
+                    {podSubmitting ? 'Recording POD...' : 'Confirm Delivery'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

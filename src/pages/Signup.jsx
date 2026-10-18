@@ -44,10 +44,12 @@ const Signup = () => {
         role: apiRole,
       });
 
-      // Email disabled: skip OTP verification, go directly to login
-      navigate('/login', {
+      // Navigate to OTP verification page to verify user
+      navigate('/otp-verification', {
         state: {
-          message: 'Account created successfully! You can now log in.',
+          email,
+          role: apiRole,
+          message: 'Account created! Please enter the 6-digit verification code sent to your email.',
         },
       });
     } catch (err) {

@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { getToken } from '../utils/session';
 
-const BASE_WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
+const BASE_WS_URL = (import.meta.env.VITE_WS_URL || 'wss://fmlbackend.onrender.com').replace(/\/+$/, '');
 // Offline mock mode shares the same flag as api.js so WS and REST stay in sync.
 const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
 
@@ -190,4 +190,26 @@ export function useWebSocket(endpoint, opts = {}) {
   return { status, lastMessage, error, connect, disconnect, send };
 }
 
+/**
+ * Hook to listen to real-time vendor order alerts (/ws/vendor/orders)
+ */
+export function useVendorOrdersWebSocket(opts = {}) {
+  return useWebSocket('/ws/vendor/orders', { autoConnect: true, ...opts });
+}
+
+/**
+ * Hook for riders to receive assigned dispatch tasks (/ws/rider/dispatch)
+ */
+export function useRiderDispatchWebSocket(opts = {}) {
+  return useWebSocket('/ws/rider/dispatch', { autoConnect: true, ...opts });
+}
+
+/**
+ * Hook for riders to receive open pool delivery offers (/ws/rider/pool)
+ */
+export function useRiderPoolWebSocket(opts = {}) {
+  return useWebSocket('/ws/rider/pool', { autoConnect: true, ...opts });
+}
+
 export default useWebSocket;
+

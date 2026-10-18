@@ -264,6 +264,8 @@ function App() {
           <Route path="/browse" element={<Navigate to="/dashboard/customer/browse" replace />} />
           <Route path="/marketplace" element={<Navigate to="/dashboard/customer/browse" replace />} />
           <Route path="/orders" element={<Navigate to="/dashboard/customer/orders" replace />} />
+          <Route path="/wallet" element={<Navigate to="/dashboard/customer/wallet" replace />} />
+          <Route path="/dashboard/wallet" element={<Navigate to="/dashboard/customer/wallet" replace />} />
           <Route path="/track" element={<Navigate to="/dashboard/customer/orders" replace />} />
           <Route path="/tracking" element={<Navigate to="/dashboard/customer/orders" replace />} />
           <Route path="/help" element={<Navigate to="/contact" replace />} />

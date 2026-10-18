@@ -5,6 +5,7 @@ import useCartStore from '../../stores/useCartStore';
 import useWalletStore from '../../stores/useWalletStore';
 import useUIStore from '../../stores/useUIStore';
 import useOrderStore from '../../stores/useOrderStore';
+import api from '../../services/api';
 
 const formatCurrency = (amount) => `₦${amount.toLocaleString()}`;
 
@@ -46,6 +47,20 @@ const CartDrawer = () => {
         setPaymentMethod('wallet');
       }, 300);
       return () => clearTimeout(timer);
+    } else {
+      // Auto-detect approximate city from IP
+      api.orders.detectLocation()
+        .then((loc) => {
+          if (loc?.detected && loc?.city) {
+            setDeliveryAddress((prev) => {
+              if (!prev || prev.includes('Admiralty Way')) {
+                return `${loc.city}, ${loc.regionName || 'Lagos'}, Nigeria`;
+              }
+              return prev;
+            });
+          }
+        })
+        .catch(() => {});
     }
   }, [isCartOpen]);
 
@@ -116,24 +131,27 @@ const CartDrawer = () => {
     <>
       {isCartOpen && (
         <div
-          className="fixed inset-0 bg-black/40 z-40 transition-opacity"
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[55] transition-opacity duration-300"
           onClick={onClose}
           aria-hidden="true"
         />
       )}
 
       <div
-        className={`fixed top-0 right-0 w-full max-w-sm h-screen bg-surface-container-lowest z-[60] shadow-level-2 transform transition-transform duration-300 flex flex-col ${
-          isCartOpen ? 'translate-x-0' : 'translate-x-full'
+        className={`fixed inset-x-0 bottom-0 sm:inset-y-0 sm:left-auto sm:right-0 w-full sm:max-w-md max-h-[92vh] sm:max-h-none sm:h-screen bg-surface-container-lowest z-[60] shadow-[0_-12px_40px_rgba(0,0,0,0.4)] sm:shadow-level-2 rounded-t-[28px] sm:rounded-none transform transition-transform duration-300 ease-out flex flex-col ${
+          isCartOpen ? 'translate-y-0 sm:translate-x-0' : 'translate-y-full sm:translate-x-full'
         }`}
       >
-        <div className="flex justify-between items-center px-6 py-5 border-b border-outline-variant bg-primary shrink-0">
+        {/* Mobile Drag Handle */}
+        <div className="w-12 h-1 bg-white/40 rounded-full mx-auto my-2.5 sm:hidden shrink-0" />
+
+        <div className="flex justify-between items-center px-5 py-3.5 sm:px-6 sm:py-5 border-b border-white/10 bg-primary shrink-0 sm:rounded-none">
           <div className="flex items-center gap-3">
             {step === 'payment' && (
               <button
                 type="button"
                 onClick={() => setStep('cart')}
-                className="text-white/60 hover:text-white transition-colors p-1 -ml-1 cursor-pointer"
+                className="text-white/70 hover:text-white transition-colors p-1.5 -ml-1 cursor-pointer active-press rounded-full hover:bg-white/10"
               >
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
               </button>
@@ -144,7 +162,7 @@ const CartDrawer = () => {
           </div>
           <button
             onClick={onClose}
-            className="text-white/60 hover:text-white transition-colors p-2 -mr-2 rounded-full focus-visible:ring-2 focus-visible:ring-secondary-container outline-none min-h-[44px] min-w-[44px] flex justify-center items-center cursor-pointer"
+            className="text-white/70 hover:text-white transition-colors p-2 -mr-2 rounded-full active-press outline-none min-h-[40px] min-w-[40px] flex justify-center items-center cursor-pointer hover:bg-white/10"
             aria-label="Close cart"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -393,17 +411,17 @@ const CartDrawer = () => {
           )}
         </div>
 
-        <div className="px-6 py-6 border-t border-outline-variant shrink-0 bg-surface-container-lowest">
-          <div className="flex justify-between items-center font-body font-bold text-on-surface mb-4">
-            <span>{step === 'cart' ? 'Subtotal' : 'Grand Total'}</span>
-            <span className="font-display font-bold text-lg text-primary tracking-tight">
+        <div className="px-5 py-4 sm:px-6 sm:py-5 border-t border-outline-variant/30 shrink-0 bg-surface-container-lowest pb-[max(18px,env(safe-area-inset-bottom))]">
+          <div className="flex justify-between items-center font-body font-bold text-on-surface mb-3 sm:mb-4">
+            <span className="text-sm">{step === 'cart' ? 'Subtotal' : 'Grand Total'}</span>
+            <span className="font-display font-bold text-xl text-primary tracking-tight">
               {formatCurrency(step === 'cart' ? subtotal : grandTotal)}
             </span>
           </div>
-          <Button variant="primary" size="lg" className="w-full active:scale-95 transition-transform duration-100 font-bold" onClick={handleCheckoutClick} disabled={items.length === 0 || checkoutLoading}>
+          <Button variant="primary" size="lg" className="w-full active-press font-bold shadow-md" onClick={handleCheckoutClick} disabled={items.length === 0 || checkoutLoading}>
             {checkoutLoading ? 'Processing...' : step === 'cart' ? `Checkout · ${formatCurrency(subtotal)}` : `Confirm & Pay · ${formatCurrency(grandTotal)}`}
           </Button>
-          <p className="font-body text-xs text-on-surface-variant font-medium text-center mt-3">
+          <p className="font-body text-[11px] text-on-surface-variant font-medium text-center mt-2.5">
             {step === 'cart' ? 'Delivery calculated at next step' : 'Secure payment via Market Wallet'}
           </p>
         </div>

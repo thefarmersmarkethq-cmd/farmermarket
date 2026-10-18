@@ -121,7 +121,18 @@ const Login = () => {
                 <p className="text-primary font-body text-xs font-bold text-center mt-1 bg-primary/5 p-2 rounded-xl">{successMsg}</p>
               )}
               {error && (
-                <p className="text-error font-body text-xs font-bold text-center mt-1">{error}</p>
+                <div className="mt-1 text-center">
+                  <p className="text-error font-body text-xs font-bold">{error}</p>
+                  {(error.toLowerCase().includes('verify') || error.toLowerCase().includes('confirm') || error.toLowerCase().includes('credential')) && email && (
+                    <Link
+                      to="/otp-verification"
+                      state={{ email }}
+                      className="inline-block mt-2 text-xs font-bold text-primary underline hover:text-primary-container"
+                    >
+                      Need to verify your account? Enter code here &rarr;
+                    </Link>
+                  )}
+                </div>
               )}
 
               <Button type="submit" variant="primary" size="lg" className="w-full mt-4 font-bold" disabled={loading}>

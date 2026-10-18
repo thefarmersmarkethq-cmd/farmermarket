@@ -39,9 +39,11 @@ const LogistSignup = () => {
         role: 'logist', // Dispatch manager role
       });
 
-      navigate('/logist-login', {
+      navigate('/otp-verification', {
         state: {
-          message: 'Dispatch Hub registered! You can now log in.',
+          email,
+          role: 'logist',
+          message: 'Dispatch Hub registered! Please enter the 6-digit verification code.',
         },
       });
     } catch (err) {

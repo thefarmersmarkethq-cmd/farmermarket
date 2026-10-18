@@ -15,7 +15,7 @@
  *   const loginRes  = await api.auth.login(email, password);
  */
 
-import { getSession, clearSession } from '../utils/session';
+import { getSession, clearSession, getRefreshToken, setTokens } from '../utils/session';
 import { enqueue } from '../utils/offlineQueue';
 import { mockRequest, mockUpload } from './mock';
 
@@ -26,7 +26,7 @@ const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VI
 // Configuration
 // ---------------------------------------------------------------------------
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const BASE_URL = (import.meta.env.VITE_API_URL || 'https://fmlbackend.onrender.com').replace(/\/+$/, '');
 
 /** Default retry policy */
 const RETRY_CONFIG = {
@@ -35,6 +35,46 @@ const RETRY_CONFIG = {
   /** HTTP status codes that warrant a retry */
   retryableStatuses: [0, 408, 429, 500, 502, 503, 504],
 };
+
+let refreshPromise = null;
+
+/**
+ * Silently exchange the refresh token for a new access token.
+ * Multiple concurrent 401s reuse the same in-flight refresh promise.
+ * @returns {Promise<string|null>} The new access token or null
+ */
+async function silentRefresh() {
+  if (refreshPromise) return refreshPromise;
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!res.ok) {
+        throw new Error('Refresh failed');
+      }
+      const data = await res.json();
+      if (data?.access_token) {
+        setTokens(data.access_token, data.refresh_token);
+        return data.access_token;
+      }
+      return null;
+    } catch {
+      clearSession();
+      window.dispatchEvent(new CustomEvent('auth:expired'));
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
 
 // ---------------------------------------------------------------------------
 // Retry helper
@@ -184,9 +224,26 @@ async function request(path, options = {}, retryOpts = {}) {
         throw networkErr;
       }
 
-      // Handle 401 — session expired / invalid token (never retry).
-      // Always clear: demo/mock tokens must not persist stale sessions either.
+      // Handle 401 — session expired / invalid token.
       if (response.status === 401) {
+        const isAuthEndpoint =
+          path.startsWith('/auth/login') ||
+          path.startsWith('/auth/refresh') ||
+          path.startsWith('/auth/logout') ||
+          path.startsWith('/auth/register');
+
+        if (!isAuthEndpoint) {
+          const newToken = await silentRefresh();
+          if (newToken) {
+            fetchOptions.headers['Authorization'] = `Bearer ${newToken}`;
+            const retried = await fetch(url, fetchOptions);
+            if (retried.ok) {
+              const contentType = retried.headers.get('content-type') || '';
+              return contentType.includes('application/json') ? await retried.json() : { detail: await retried.text() };
+            }
+          }
+        }
+
         clearSession();
         window.dispatchEvent(new CustomEvent('auth:expired'));
         throw { status: 401, detail: 'Session expired. Please log in again.' };
@@ -265,11 +322,23 @@ async function upload(path, formData) {
     headers['Authorization'] = `Bearer ${session.token}`;
   }
 
-  const response = await fetch(`${BASE_URL}${path}`, {
+  let response = await fetch(`${BASE_URL}${path}`, {
     method: 'POST',
     headers,
     body: formData,
   });
+
+  if (response.status === 401) {
+    const newToken = await silentRefresh();
+    if (newToken) {
+      headers['Authorization'] = `Bearer ${newToken}`;
+      response = await fetch(`${BASE_URL}${path}`, {
+        method: 'POST',
+        headers,
+        body: formData,
+      });
+    }
+  }
 
   if (response.status === 401) {
     clearSession();
@@ -338,6 +407,28 @@ const api = {
      * @param {{ full_name?: string, display_name?: string, bio?: string, phone?: string }} payload
      */
     updateProfile: (payload) => request('/auth/profile', { method: 'PATCH', body: payload }),
+
+    /**
+     * Refresh access token using Supabase refresh token.
+     * @param {string} refreshToken
+     */
+    refreshToken: (refreshToken) =>
+      request('/auth/refresh', { method: 'POST', body: { refresh_token: refreshToken } }),
+
+    /**
+     * Google OAuth2 Sign-In.
+     * @param {string} idToken
+     * @param {'customer'|'vendor'|'logist'|'rider'} [role]
+     */
+    googleLogin: (idToken, role = 'customer') =>
+      request('/auth/google', { method: 'POST', body: { id_token: idToken, role } }),
+
+    /**
+     * Change user password.
+     * @param {{ old_password: string, new_password: string }} payload
+     */
+    changePassword: (payload) =>
+      request('/auth/change-password', { method: 'POST', body: payload }),
   },
 
   // ─────────────── Products ───────────────
@@ -383,6 +474,14 @@ const api = {
      */
     updateStatus: (id, status, reason) =>
       request(`/products/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status, reason } }),
+
+    /** Get product review summary */
+    getSummary: (id) =>
+      request('/products/reviews/summary', { params: { product_id: id } }),
+
+    /** Batch retrieve products by ID array */
+    getBatch: (ids) =>
+      request('/products/batch', { method: 'POST', body: { ids } }),
   },
 
   // ─────────────── Orders ───────────────
@@ -400,13 +499,45 @@ const api = {
     place: (order) => request('/orders/', { method: 'POST', body: order }),
 
     /**
-     * Update order status (vendor/admin).
+     * Update order status (vendor/admin/rider).
      * @param {string} id
      * @param {string} status - "Processing" | "In Transit" | "Delivered" | "Cancelled"
      * @param {string} [note]
      */
     updateStatus: (id, status, note) =>
       request(`/orders/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status, note } }),
+
+    /** Cancel an order before transit. */
+    cancel: (id, note) =>
+      request(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { note } }),
+
+    /** Auto-detect user approximate city/coordinates by IP. */
+    detectLocation: () =>
+      request('/orders/detect-location'),
+
+    /**
+     * Driver updates live GPS coordinates for an active order.
+     * @param {string} id
+     * @param {{ latitude: number, longitude: number, speed?: number, heading?: number, accuracy?: number, provider?: string }} coords
+     */
+    updateLocation: (id, coords) =>
+      request(`/orders/${encodeURIComponent(id)}/location`, { method: 'PATCH', body: coords }),
+
+    /**
+     * Assign a driver to an order.
+     * @param {string} id
+     * @param {string} driverId
+     */
+    assignDriver: (id, driverId) =>
+      request(`/orders/${encodeURIComponent(id)}/assign-driver`, { method: 'PATCH', body: { driver_id: driverId } }),
+
+    /** Get live tracking snapshot (ETA, distance, driver position) */
+    getTracking: (id) =>
+      request(`/orders/${encodeURIComponent(id)}/tracking`),
+
+    /** Get historical route telemetry breadcrumbs */
+    getTrackingHistory: (id) =>
+      request(`/orders/${encodeURIComponent(id)}/tracking/history`),
   },
 
   // ─────────────── Vendors ───────────────
@@ -497,6 +628,18 @@ const api = {
      */
     verifyPaystack: (payload) =>
       request('/wallet/paystack/verify', { method: 'POST', body: payload }),
+
+    /** Get list of supported commercial banks for payout */
+    getBanks: () =>
+      request('/wallet/banks'),
+
+    /**
+     * Resolve bank account name using NUBAN account number and bank code.
+     * @param {string} accountNumber
+     * @param {string} bankCode
+     */
+    resolveAccount: (accountNumber, bankCode) =>
+      request('/wallet/resolve-account', { params: { account_number: accountNumber, bank_code: bankCode } }),
   },
 
   // ─────────────── Analytics (admin) ───────────────
@@ -541,7 +684,7 @@ const api = {
     deleteImage: (url) => request(`/uploads/image?url=${encodeURIComponent(url)}`, { method: 'DELETE' }),
   },
 
-  // ─────────────── Logistics (admin) ───────────────
+  // ─────────────── Logistics (admin & riders) ───────────────
   logistics: {
     /**
      * Get orders that are currently In Transit (active deliveries).
@@ -607,6 +750,82 @@ const api = {
     /** Get current authenticated rider's KYC data */
     getRiderKYC: () =>
       request('/logistics/rider/kyc'),
+
+    /**
+     * Submit rider KYC documentation for verification.
+     * @param {{ license_url: string, vehicle_photo_url: string, face_photo_url: string, vehicle_type?: string, vehicle_plate?: string, emergency_contact?: string }} payload
+     */
+    submitKYC: (payload) =>
+      request('/logistics/rider/kyc', { method: 'POST', body: payload }),
+
+    /**
+     * Toggle rider online/offline duty status.
+     * @param {boolean} isOnline
+     */
+    setDuty: (isOnline) =>
+      request('/logistics/rider/duty', { method: 'PATCH', body: { is_online: isOnline } }),
+
+    /**
+     * Fetch open delivery pool offers for couriers to claim.
+     * @param {{ lat?: number, lng?: number, radius_km?: number }} [params]
+     */
+    getPool: (params = {}) =>
+      request('/logistics/pool', { params }),
+
+    /**
+     * Courier claims an available delivery offer from the pool.
+     * @param {string} orderId
+     */
+    acceptOrder: (orderId) =>
+      request(`/logistics/orders/${encodeURIComponent(orderId)}/accept`, { method: 'POST' }),
+
+    /**
+     * Submit Proof of Delivery (POD) photo, recipient signature name, and notes.
+     * @param {string} orderId
+     * @param {{ image_url: string, recipient_name: string, notes?: string }} payload
+     */
+    submitPod: (orderId, payload) =>
+      request(`/logistics/orders/${encodeURIComponent(orderId)}/pod`, { method: 'POST', body: payload }),
+
+    /**
+     * Find nearby active riders by GPS radius.
+     * @param {number} lat
+     * @param {number} lon
+     * @param {number} [radiusKm]
+     */
+    getNearbyRiders: (lat, lon, radiusKm = 10) =>
+      request('/logistics/riders/nearby', { params: { lat, lon, radius_km: radiusKm } }),
+
+    /**
+     * Customer rates courier performance.
+     * @param {{ order_id: string, rating: number, feedback?: string }} payload
+     */
+    rateDriver: (payload) =>
+      request('/logistics/rate-driver', { method: 'POST', body: payload }),
+  },
+
+  // ─────────────── Notifications ───────────────
+  notifications: {
+    /**
+     * List current user notifications with unread count.
+     * @param {boolean} [unreadOnly]
+     * @param {number} [limit]
+     * @param {number} [offset]
+     */
+    list: (unreadOnly = false, limit = 50, offset = 0) =>
+      request('/notifications/', { params: { unread_only: unreadOnly, limit, offset } }),
+
+    /** Mark a notification as read. */
+    markRead: (id) =>
+      request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
+
+    /** Mark all unread notifications as read. */
+    markAllRead: () =>
+      request('/notifications/read-all', { method: 'PATCH' }),
+
+    /** Dismiss or delete a notification. */
+    dismiss: (id) =>
+      request(`/notifications/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   },
 
   // ─────────────── Disputes ───────────────

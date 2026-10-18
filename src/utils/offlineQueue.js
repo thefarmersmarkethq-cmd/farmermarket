@@ -94,7 +94,7 @@ export async function processQueue() {
   if (queue.length === 0) return { replayed: 0, failed: 0 };
   const token = getToken();
   let replayed = 0;
-  const base = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+  const base = (import.meta.env.VITE_API_URL || 'https://fmlbackend.onrender.com').replace(/\/+$/, '');
   for (const item of [...queue]) {
     try {
       const res = await fetch(`${base}${item.url}`, {

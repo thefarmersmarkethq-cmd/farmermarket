@@ -18,16 +18,16 @@ const Navbar = () => {
     <>
       <nav
         aria-label="Main navigation"
-        className={`fixed top-0 left-0 w-full h-18 px-6 z-50 transition-all duration-300 ${
+        className={`fixed top-0 left-0 w-full h-14 sm:h-18 px-4 sm:px-6 z-50 transition-all duration-300 pt-[env(safe-area-inset-top,0px)] ${
           isScrolled
-            ? 'bg-primary/95 backdrop-blur-md shadow-level-1 border-b border-white/10'
+            ? 'bg-primary/95 backdrop-blur-xl shadow-level-1 border-b border-white/10'
             : 'bg-primary'
         }`}
       >
-        <div className="max-w-container-max mx-auto flex items-center justify-between w-full h-full py-4">
-          <Link to="/" className="flex items-center focus-visible:ring-2 focus-visible:ring-secondary-container focus-visible:ring-offset-2 rounded-md outline-none group active:scale-95 transition-transform duration-200">
-            <span className="font-display font-bold text-white text-2xl tracking-tight transition-colors group-hover:text-secondary-container">Farmers</span>
-            <span className="font-display font-bold text-secondary-container text-2xl tracking-tight ml-1 group-hover:text-white transition-colors">Market</span>
+        <div className="max-w-container-max mx-auto flex items-center justify-between w-full h-full py-2 sm:py-4">
+          <Link to="/" className="flex items-center rounded-md outline-none group active-press">
+            <span className="font-display font-bold text-white text-xl sm:text-2xl tracking-tight transition-colors group-hover:text-secondary-container">Farmers</span>
+            <span className="font-display font-bold text-secondary-container text-xl sm:text-2xl tracking-tight ml-1 group-hover:text-white transition-colors">Market</span>
           </Link>
 
           <div className="hidden md:flex gap-8">
@@ -49,23 +49,28 @@ const Navbar = () => {
             </a>
           </div>
 
-          <div className="hidden md:flex items-center gap-3">
-            <Button variant="ghost" size="sm" href="/login" className="!text-white !border-white/20 hover:!bg-white/10">Log In</Button>
-            <Button variant="primary" size="sm" href="/signup">Start Buying</Button>
-          </div>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Link to="/login" className="md:hidden font-body text-xs font-bold text-white/90 bg-white/10 px-3 py-1.5 rounded-full border border-white/15 active-press">
+              Log In
+            </Link>
+            <div className="hidden md:flex items-center gap-3">
+              <Button variant="ghost" size="sm" href="/login" className="!text-white !border-white/20 hover:!bg-white/10">Log In</Button>
+              <Button variant="primary" size="sm" href="/signup">Start Buying</Button>
+            </div>
 
-          <button
-            id="mobile-nav-toggle"
-            className="md:hidden relative flex flex-col gap-1.5 justify-center items-center h-10 w-10 focus-visible:ring-2 focus-visible:ring-secondary-container outline-none rounded-md group z-50"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={menuOpen}
-            aria-controls="mobile-navigation-panel"
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <span className={`w-6 h-0.5 bg-white transition-all ${menuOpen ? 'rotate-45 translate-y-2' : ''}`}></span>
-            <span className={`w-6 h-0.5 bg-white transition-all ${menuOpen ? 'opacity-0' : ''}`}></span>
-            <span className={`w-6 h-0.5 bg-white transition-all ${menuOpen ? '-rotate-45 -translate-y-2' : ''}`}></span>
-          </button>
+            <button
+              id="mobile-nav-toggle"
+              className="md:hidden relative flex flex-col gap-1.5 justify-center items-center h-9 w-9 outline-none rounded-full active-press z-50 bg-white/10"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-navigation-panel"
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              <span className={`w-5 h-0.5 bg-white transition-all ${menuOpen ? 'rotate-45 translate-y-2' : ''}`}></span>
+              <span className={`w-5 h-0.5 bg-white transition-all ${menuOpen ? 'opacity-0' : ''}`}></span>
+              <span className={`w-5 h-0.5 bg-white transition-all ${menuOpen ? '-rotate-45 -translate-y-2' : ''}`}></span>
+            </button>
+          </div>
         </div>
       </nav>
 

@@ -20,7 +20,8 @@
  *   mobileNavId   - unique id for aria-controls on mobile drawer
  *   customMobileHeader - optional element for mobile header (customer's brand)
  */
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import BottomNav from './BottomNav';
 import useUIStore from '../../stores/useUIStore';
 import useCartStore from '../../stores/useCartStore';
@@ -39,6 +40,7 @@ const DashboardLayout = ({
   avatarInitials = 'AD',
   mobileNavId = 'dashboard-mobile-nav',
 }) => {
+  const navigate = useNavigate();
   const {
     isCollapsed,
     toggleSidebar,
@@ -46,6 +48,33 @@ const DashboardLayout = ({
     mobileMenuOpen,
     closeMobileMenu,
   } = useUIStore();
+
+  const notifications = useUIStore((s) => s.notifications || []);
+  const markAllNotificationsRead = useUIStore((s) => s.markAllNotificationsRead);
+  const markNotificationRead = useUIStore((s) => s.markNotificationRead);
+  const dismissNotification = useUIStore((s) => s.dismissNotification);
+  const fetchNotifications = useUIStore((s) => s.fetchNotifications);
+  const unreadNotifsCount = useUIStore((s) => typeof s.unreadCount === 'number' ? s.unreadCount : s.notifications.filter((n) => !n.read).length);
+  const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const notifRef = useRef(null);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setShowNotifMenu(false);
+      }
+    };
+    if (showNotifMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showNotifMenu]);
 
   const getCartCount = useCartStore((s) => s.getCartCount);
   const setIsCartOpen = useCartStore((s) => s.setIsCartOpen);
@@ -203,46 +232,159 @@ const DashboardLayout = ({
       <div className="flex-1 flex flex-col min-w-0">
         {/* Navbar */}
         <header
-          className={`h-16 bg-primary border-b border-white/10 px-6 flex items-center justify-between sticky top-0 z-30 transition-all duration-300 shadow-sm ${
+          className={`h-14 md:h-16 bg-primary/95 backdrop-blur-xl border-b border-white/10 px-4 md:px-6 flex items-center justify-between sticky top-0 z-30 transition-all duration-300 shadow-sm pt-[env(safe-area-inset-top,0px)] ${
             isCollapsed ? 'ml-0 md:ml-20' : 'ml-0 md:ml-64'
           }`}
         >
-          <div className="flex items-center gap-4 relative z-10">
+          <div className="flex items-center gap-2 md:gap-4 relative z-10">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden text-white p-1 -ml-2 outline-none cursor-pointer"
+              className="md:hidden text-white/80 hover:text-white p-2 -ml-2 outline-none cursor-pointer active-press rounded-full hover:bg-white/5"
               aria-label="Open navigation menu"
               aria-expanded={mobileMenuOpen}
               aria-controls={mobileNavId}
             >
               <Icons.Menu />
             </button>
-            <h1 className="font-display font-bold text-xl text-white hidden md:block tracking-tight">
-              {title}
-            </h1>
+            <div className="hidden md:flex items-center gap-2">
+              <h1 className="font-display font-bold text-xl text-white tracking-tight">
+                {title}
+              </h1>
+            </div>
+            {/* Mobile Brand Mark */}
+            <div className="flex md:hidden items-center gap-1.5">
+              <div className="w-7 h-7 rounded-lg bg-secondary-container flex items-center justify-center text-primary font-display font-bold text-sm shadow-sm">
+                F
+              </div>
+            </div>
           </div>
 
-          <div className="md:hidden flex items-center justify-center flex-1">
-            <span className="font-display font-bold text-white text-xl tracking-tighter">Farmers</span>
-            <span className="font-display font-bold text-secondary-container text-xl tracking-tighter ml-1">Market</span>
+          {/* Centered Mobile App Screen Title Pill */}
+          <div className="md:hidden flex items-center justify-center flex-1 mx-2">
+            <div className="flex items-center gap-1.5 bg-white/10 px-3 py-1 rounded-full border border-white/10 max-w-[180px]">
+              <span className="w-1.5 h-1.5 rounded-full bg-secondary-container animate-pulse shrink-0"></span>
+              <span className="font-display font-bold text-white text-xs tracking-tight truncate">{title}</span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-4 relative z-10">
+          <div className="flex items-center gap-2 md:gap-3 relative z-10">
+            {/* Notification Bell with Dropdown Popover (All Roles) */}
+            <div className="relative" ref={notifRef}>
+              <button
+                onClick={() => setShowNotifMenu((prev) => !prev)}
+                className="relative p-2 text-white/80 hover:text-white transition-colors cursor-pointer rounded-full hover:bg-white/10 flex items-center justify-center min-h-[40px] min-w-[40px] active-press outline-none"
+                aria-label="View notifications"
+                aria-expanded={showNotifMenu}
+              >
+                <Icons.Bell />
+                {unreadNotifsCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary-container shadow-[0_0_6px_rgba(197,240,46,0.9)] animate-pulse" />
+                )}
+              </button>
+
+              {showNotifMenu && (
+                <div className="absolute right-0 mt-2 w-72 sm:w-84 bg-white rounded-3xl shadow-2xl border border-outline-variant/30 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 text-on-surface">
+                  <div className="p-3.5 border-b border-outline-variant/20 flex items-center justify-between bg-surface-container-low">
+                    <div className="flex items-center gap-2">
+                      <span className="font-display font-bold text-xs sm:text-sm text-on-surface">Notifications</span>
+                      {unreadNotifsCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-secondary-container text-primary font-bold text-[9px]">
+                          {unreadNotifsCount} new
+                        </span>
+                      )}
+                    </div>
+                    {unreadNotifsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={markAllNotificationsRead}
+                        className="text-primary hover:underline text-[11px] font-bold cursor-pointer"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-72 overflow-y-auto no-scrollbar divide-y divide-outline-variant/10">
+                    {notifications.length === 0 ? (
+                      <p className="p-5 text-center text-xs font-medium text-on-surface-variant">
+                        No notifications right now.
+                      </p>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          onClick={() => {
+                            markNotificationRead(n.id);
+                            setShowNotifMenu(false);
+                            if (n.link) {
+                              if (n.link.startsWith('http://') || n.link.startsWith('https://')) {
+                                window.location.href = n.link;
+                              } else {
+                                navigate(n.link);
+                              }
+                            }
+                          }}
+                          className={`p-3 flex items-start gap-2.5 transition-colors cursor-pointer hover:bg-surface-container-highest/40 ${
+                            n.read ? 'bg-white opacity-75' : 'bg-secondary-container/15'
+                          }`}
+                        >
+                          <div
+                            className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                              n.read ? 'bg-outline-variant' : 'bg-primary shadow-[0_0_4px_rgba(46,125,50,0.5)]'
+                            }`}
+                          />
+                          <div className="flex-1 min-w-0">
+                            {n.title && (
+                              <p className="font-display text-xs font-bold text-on-surface mb-0.5">
+                                {n.title}
+                              </p>
+                            )}
+                            <p className="font-body text-xs font-medium text-on-surface leading-snug">
+                              {n.message}
+                            </p>
+                            <span className="font-body text-[10px] text-on-surface-variant font-medium mt-1 block">
+                              {n.time}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              dismissNotification(n.id);
+                            }}
+                            className="text-on-surface-variant/40 hover:text-error p-1 rounded transition-colors"
+                            title="Dismiss notification"
+                          >
+                            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <line x1="18" y1="6" x2="6" y2="18" />
+                              <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Cart Button (Customer Only) */}
             {role === 'customer' && (
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="relative p-2 text-white/70 hover:text-white transition-colors cursor-pointer rounded-full hover:bg-white/5 flex items-center justify-center min-h-[40px] min-w-[40px]"
+                className="relative p-2 text-white/80 hover:text-white transition-colors cursor-pointer rounded-full hover:bg-white/10 flex items-center justify-center min-h-[40px] min-w-[40px] active-press"
                 aria-label="Open cart"
               >
                 <Icons.Cart />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-error text-white text-[9px] font-bold rounded-full flex items-center justify-center shadow-sm">
+                  <span className="absolute 0 top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 bg-secondary-container text-primary text-[10px] font-display font-bold rounded-full flex items-center justify-center shadow-md animate-in zoom-in-75 duration-200">
                     {cartCount}
                   </span>
                 )}
               </button>
             )}
-            <div className="w-8 h-8 rounded-full bg-secondary-container text-primary flex items-center justify-center font-display font-bold text-[10px] shadow-sm">
+
+            <div className="w-8 h-8 rounded-full bg-secondary-container text-primary flex items-center justify-center font-display font-bold text-[11px] shadow-sm active-press cursor-pointer">
               {avatarInitials}
             </div>
           </div>
@@ -252,7 +394,7 @@ const DashboardLayout = ({
         <main
           className={`flex-1 transition-all duration-300 ${
             isCollapsed ? 'ml-0 md:ml-20' : 'ml-0 md:ml-64'
-          } px-4 py-8 md:px-8 max-w-container-max mx-auto`}
+          } px-3.5 py-4 md:px-8 md:py-8 pb-28 md:pb-8 max-w-container-max mx-auto w-full`}
         >
           {loading ? (
             <div className="flex items-center justify-center py-20">

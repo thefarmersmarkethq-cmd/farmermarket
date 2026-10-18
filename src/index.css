@@ -4,20 +4,48 @@
 @tailwind components;
 @tailwind utilities;
 
-*, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; font-size: 16px; }
+*, *::before, *::after { 
+  box-sizing: border-box; 
+  -webkit-tap-highlight-color: transparent;
+}
+html { 
+  scroll-behavior: smooth; 
+  font-size: 16px; 
+  -webkit-text-size-adjust: 100%;
+}
 body { 
   font-family: 'Manrope', sans-serif; 
   background: #f7faf5; 
   color: #191c1a; 
   -webkit-font-smoothing: antialiased; 
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+  -webkit-overflow-scrolling: touch;
 }
-img { max-width: 100%; display: block; }
+img { max-width: 100%; display: block; user-select: none; }
+button, a, input, select, textarea {
+  touch-action: manipulation;
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
 
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* Safe area padding utilities for notched mobile screens */
+  .pb-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .pt-safe { padding-top: max(0.5rem, env(safe-area-inset-top)); }
+  .mb-safe { margin-bottom: env(safe-area-inset-bottom); }
+  .h-safe-screen { height: calc(100vh - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+
+  /* Tactile touch press response for native mobile feel */
+  .active-press {
+    transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .active-press:active {
+    transform: scale(0.96);
+  }
 
   /* animate-in helpers used across components */
   .animate-in { animation: animIn 0.3s ease-out both; }
@@ -26,6 +54,24 @@ img { max-width: 100%; display: block; }
   .slide-in-from-bottom-5 { --tw-enter-translate-y: 1.25rem; }
   .slide-in-from-right { --tw-enter-translate-x: 100%; }
   .slide-in-from-left { --tw-enter-translate-x: -100%; }
+
+  /* Mobile bottom sheet animations */
+  .animate-slide-up-sheet {
+    animation: slideUpSheet 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .animate-slide-down-sheet {
+    animation: slideDownSheet 0.25s cubic-bezier(0.7, 0, 0.84, 0) forwards;
+  }
+
+  @keyframes slideUpSheet {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  @keyframes slideDownSheet {
+    from { transform: translateY(0); }
+    to { transform: translateY(100%); }
+  }
 
   @keyframes animIn {
     from {

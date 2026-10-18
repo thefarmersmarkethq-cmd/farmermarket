@@ -69,33 +69,36 @@ const ProductDetailsModal = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
-        className="absolute inset-0 bg-primary/40 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-primary/60 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
-      <div className="relative bg-white w-full max-w-2xl rounded-3xl overflow-hidden shadow-level-3 border border-outline-variant/30 flex flex-col md:flex-row z-10 animate-in zoom-in-95 duration-300 max-h-[90vh] md:max-h-[600px]">
-        <div className="w-full md:w-1/2 bg-surface relative min-h-[240px] md:min-h-full">
+      <div className="relative bg-white w-full max-w-2xl rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl border border-outline-variant/20 flex flex-col md:flex-row z-10 animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-300 max-h-[92vh] md:max-h-[600px]">
+        {/* Mobile Pull Handle */}
+        <div className="w-12 h-1 bg-gray-300 rounded-full mx-auto my-2.5 md:hidden shrink-0" />
+
+        <div className="w-full md:w-1/2 bg-surface relative min-h-[200px] sm:min-h-[240px] md:min-h-full shrink-0">
           <img
             src={product.image}
             alt={product.name}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover max-h-[240px] md:max-h-none"
           />
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white/80 backdrop-blur-md flex items-center justify-center text-on-surface hover:bg-white shadow-sm border border-outline-variant/20 transition-all cursor-pointer md:hidden"
+            className="absolute top-3 right-3 sm:left-4 sm:right-auto w-9 h-9 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-on-surface hover:bg-white shadow-md border border-outline-variant/20 transition-all cursor-pointer active-press md:hidden"
             aria-label="Close details"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
           {product.inSeason && (
-            <Badge variant="green" className="absolute top-4 right-4 shadow-soft">In Season</Badge>
+            <Badge variant="green" className="absolute top-3 left-3 shadow-soft">In Season</Badge>
           )}
         </div>
 
-        <div className="w-full md:w-1/2 p-6 md:p-8 flex flex-col justify-between overflow-y-auto no-scrollbar">
+        <div className="w-full md:w-1/2 p-5 md:p-8 flex flex-col justify-between overflow-y-auto no-scrollbar">
           <div>
             <div className="flex justify-between items-start mb-2">
               <Tag>{product.category}</Tag>
@@ -129,34 +132,34 @@ const ProductDetailsModal = () => {
             </div>
           </div>
 
-          <div className="mt-auto flex flex-col gap-4">
-            <div className="flex items-center justify-between bg-surface border border-surface rounded-xl px-3 py-1.5 min-h-[44px]">
+          <div className="mt-auto flex flex-col gap-3 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between bg-surface border border-outline-variant/20 rounded-xl px-3 py-1.5 min-h-[44px]">
               <button
                 type="button"
                 onClick={() => adjustModalQuantity(-1)}
-                className="text-on-surface-variant hover:text-primary font-bold text-xl w-8 h-8 flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-secondary-container transition-colors leading-none cursor-pointer"
+                className="text-on-surface-variant hover:text-primary font-bold text-xl w-8 h-8 flex items-center justify-center rounded-full outline-none transition-colors leading-none cursor-pointer active-press"
                 aria-label="Decrease quantity"
               >
                 −
               </button>
-              <span className="font-body text-sm font-semibold text-on-surface w-6 text-center leading-none">
-                {quantity}
+              <span className="font-body text-sm font-bold text-on-surface w-8 text-center leading-none">
+                {quantity} kg
               </span>
               <button
                 type="button"
                 onClick={() => adjustModalQuantity(1)}
-                className="text-secondary-container hover:text-primary font-bold text-xl w-8 h-8 flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-secondary-container transition-colors leading-none cursor-pointer"
+                className="text-primary font-bold text-xl w-8 h-8 flex items-center justify-center rounded-full outline-none transition-colors leading-none cursor-pointer active-press"
                 aria-label="Increase quantity"
               >
                 +
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <Button
                 variant="ghost"
                 size="md"
-                className="w-full font-bold active:scale-95 transition-transform"
+                className="w-full font-bold active-press !text-xs sm:!text-sm"
                 disabled={cartLoading || buyingLoading}
                 onClick={handleAddToCart}
               >
@@ -165,7 +168,7 @@ const ProductDetailsModal = () => {
               <Button
                 variant="accent"
                 size="md"
-                className="w-full font-bold active:scale-95 transition-transform"
+                className="w-full font-bold active-press shadow-md !text-xs sm:!text-sm"
                 disabled={cartLoading || buyingLoading}
                 onClick={handleBuyNow}
               >

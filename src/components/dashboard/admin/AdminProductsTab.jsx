@@ -92,7 +92,7 @@ const AdminProductsTab = ({
       <div className="lg:col-span-2 bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
         <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Product Catalog Audit</h3>
         <div className="overflow-x-auto no-scrollbar">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse min-w-[640px]">
             <thead>
               <tr className="border-b border-outline-variant/30 font-body text-xs text-on-surface-variant font-bold">
                 <th className="pb-3">Product</th>

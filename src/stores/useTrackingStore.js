@@ -10,6 +10,8 @@
  * to SVG space, so this store stays presentation-agnostic.
  */
 import { create } from 'zustand';
+import api from '../services/api';
+
 
 /** Demo region (Lagos) used to pseudo-geocode addresses we don't have coords for. */
 const BASE = { lat: 6.5244, lng: 3.3792 };
@@ -144,11 +146,43 @@ const useTrackingStore = create((set, get) => ({
       ),
     })),
 
-  /** Production seam: feed real GPS coordinates from a WebSocket here. */
-  applyRealtime: (id, lat, lng) =>
+  /** Production seam: feed real GPS coordinates from a WebSocket or HTTP snapshot. */
+  applyRealtime: (id, lat, lng, etaMinutes = null) =>
     set((state) => ({
-      deliveries: state.deliveries.map((d) => (d.id === id ? { ...d, position: { lat, lng } } : d)),
+      deliveries: state.deliveries.map((d) =>
+        d.id === id
+          ? {
+              ...d,
+              position: { lat, lng },
+              ...(etaMinutes != null ? { etaMinutes } : {}),
+            }
+          : d
+      ),
     })),
+
+  /** Fetch live tracking snapshot from FastAPI backend */
+  fetchLiveTracking: async (orderId) => {
+    try {
+      const data = await api.orders.getTracking(orderId);
+      if (data) {
+        set((state) => ({
+          deliveries: state.deliveries.map((d) => {
+            if (d.id !== orderId) return d;
+            const updates = { ...d };
+            if (data.status) updates.status = data.status;
+            if (data.eta_minutes != null) updates.etaMinutes = data.eta_minutes;
+            if (data.driver?.latitude && data.driver?.longitude) {
+              updates.position = { lat: data.driver.latitude, lng: data.driver.longitude };
+            }
+            if (data.driver?.name) updates.riderName = data.driver.name;
+            return updates;
+          }),
+        }));
+      }
+    } catch {
+      // Graceful fallback to simulation
+    }
+  },
 
   startSimulation: () => {
     if (timer) return;

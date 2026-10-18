@@ -151,10 +151,11 @@ const useAuthStore = create((set, get) => ({
     }
     const userRole = res.user?.role || roleHint;
     const token = res.access_token;
+    const refreshToken = res.refresh_token;
     const email = res.user?.email || credentials.email;
     const fullName = res.user?.full_name || 'Demo User';
 
-    setSession({ role: userRole, email, name: fullName }, token);
+    setSession({ role: userRole, email, name: fullName }, token, refreshToken);
     set({
       isAuthenticated: true,
       role: userRole,

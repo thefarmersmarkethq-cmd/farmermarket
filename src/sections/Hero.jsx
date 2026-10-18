@@ -74,21 +74,21 @@ const Hero = () => {
             </div>
 
             {/* Floating UI 1: Order Pulse */}
-            <div className="absolute -bottom-8 -left-4 md:-left-12 bg-surface-container-lowest rounded-2xl shadow-level-2 px-6 py-5 flex items-center gap-4 z-10 border border-outline-variant/30 animate-in fade-in slide-in-from-left-4 duration-1000 delay-700 fill-mode-both">
+            <div className="absolute -bottom-6 left-2 sm:-left-4 md:-left-12 bg-surface-container-lowest rounded-2xl shadow-level-2 px-4 sm:px-6 py-3.5 sm:py-5 flex items-center gap-3 sm:gap-4 z-10 border border-outline-variant/30 animate-in fade-in slide-in-from-left-4 duration-1000 delay-700 fill-mode-both">
               <div className="relative">
-                <div className="w-3 h-3 rounded-full bg-secondary-container"></div>
-                <div className="absolute inset-0 w-3 h-3 rounded-full bg-secondary-container animate-ping"></div>
+                <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-secondary-container"></div>
+                <div className="absolute inset-0 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-secondary-container animate-ping"></div>
               </div>
               <div>
-                <p className="font-body font-bold text-sm text-on-surface">Order Delivered</p>
-                <p className="font-body text-xs font-semibold text-on-surface-variant">Lagos Island · Just now</p>
+                <p className="font-body font-bold text-xs sm:text-sm text-on-surface">Order Delivered</p>
+                <p className="font-body text-[10px] sm:text-xs font-semibold text-on-surface-variant">Lagos Island · Just now</p>
               </div>
             </div>
 
             {/* Floating UI 2: Price Tag */}
-            <div className="absolute -top-6 -right-4 md:-right-8 bg-primary rounded-2xl shadow-level-2 px-5 py-4 z-10 border border-white/10 rotate-3 animate-bounce-slow">
-              <p className="font-display font-bold text-xl text-secondary-container">₦2,400</p>
-              <p className="font-body text-xs font-bold text-white/60 mt-0.5">5kg Rice — your price</p>
+            <div className="absolute -top-4 right-2 sm:-right-4 md:-right-8 bg-primary rounded-2xl shadow-level-2 px-4 sm:px-5 py-3 sm:py-4 z-10 border border-white/10 rotate-3 animate-bounce-slow">
+              <p className="font-display font-bold text-base sm:text-xl text-secondary-container">₦2,400</p>
+              <p className="font-body text-[10px] sm:text-xs font-bold text-white/60 mt-0.5">5kg Rice — your price</p>
             </div>
             
             {/* Floating UI 3: Trust Badge */}

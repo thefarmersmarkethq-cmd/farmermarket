@@ -63,14 +63,18 @@ const verifyEnvelope = (envelope) => {
 
 /**
  * Write a new authenticated session.
- * Stores both the user data and the JWT access token.
- * @param {{ email: string, role: 'customer' | 'vendor' | 'admin', name?: string }} userData
+ * Stores both the user data, the JWT access token, and optional refresh token.
+ * @param {{ email: string, role: 'customer' | 'vendor' | 'admin' | 'logist' | 'rider', name?: string }} userData
  * @param {string} [token] - JWT access token from backend
+ * @param {string} [refreshToken] - Supabase refresh token from backend
  */
-export const setSession = (userData, token) => {
+export const setSession = (userData, token, refreshToken) => {
   const payload = { ...userData, isAuthenticated: true };
   if (token) {
     payload.token = token;
+  }
+  if (refreshToken) {
+    payload.refreshToken = refreshToken;
   }
   const envelope = signPayload(payload);
   try {
@@ -84,7 +88,7 @@ export const setSession = (userData, token) => {
  * Read and verify the current session.
  * Returns the session object if valid and authenticated,
  * or a default unauthenticated object if tampered / missing.
- * @returns {{ isAuthenticated: boolean, role: string | null, email: string, token?: string }}
+ * @returns {{ isAuthenticated: boolean, role: string | null, email: string, token?: string, refreshToken?: string }}
  */
 export const getSession = () => {
   const DEFAULT = { isAuthenticated: false, role: null, email: '' };
@@ -110,17 +114,42 @@ export const getToken = () => {
 };
 
 /**
+ * Get the Supabase refresh token from the current session.
+ * @returns {string | null}
+ */
+export const getRefreshToken = () => {
+  const session = getSession();
+  return session.isAuthenticated ? (session.refreshToken || null) : null;
+};
+
+/**
+ * Update access token (and optionally refresh token) on an existing session.
+ * @param {string} token
+ * @param {string} [refreshToken]
+ */
+export const setTokens = (token, refreshToken) => {
+  const session = getSession();
+  if (session.isAuthenticated) {
+    const payload = {
+      ...session,
+      token: token || session.token,
+    };
+    if (refreshToken) {
+      payload.refreshToken = refreshToken;
+    }
+    const envelope = signPayload(payload);
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(envelope));
+    } catch {}
+  }
+};
+
+/**
  * Set only the JWT token on an existing session.
  * @param {string} token
  */
 export const setToken = (token) => {
-  const session = getSession();
-  if (session.isAuthenticated) {
-    setSession(
-      { email: session.email, role: session.role, name: session.name },
-      token
-    );
-  }
+  setTokens(token);
 };
 
 /**
@@ -145,3 +174,4 @@ export const clearSession = () => {
     // ignore
   }
 };
+

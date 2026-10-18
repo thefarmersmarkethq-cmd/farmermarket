@@ -10,10 +10,12 @@ import VendorEarningsTab from '../components/dashboard/VendorEarningsTab';
 import VendorSettingsTab from '../components/dashboard/VendorSettingsTab';
 import { Icons } from '../components/ui/Icons';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useVendorOrdersWebSocket } from '../hooks/useWebSocket';
 import ErrorState from '../components/ui/ErrorState';
 import useUIStore from '../stores/useUIStore';
 import useAuthStore from '../stores/useAuthStore';
 import useVendorStore from '../stores/useVendorStore';
+
 
 const VENDOR_DASHBOARD_BASE = '/dashboard/vendor';
 const TABS = [
@@ -77,6 +79,20 @@ const VendorDashboard = () => {
   useEffect(() => {
     fetchAll();
   }, [fetchAll]); // fetchAll is a stable Zustand action reference
+
+  // Real-time sale alert listener
+  useVendorOrdersWebSocket({
+    onMessage: (msg) => {
+      const isAlert =
+        msg?.event === 'vendor_alert' ||
+        msg?.type === 'vendor_alert' ||
+        msg?.message?.toLowerCase().includes('sale');
+      if (isAlert) {
+        showToast('New order placed for your products!', 'success');
+        fetchAll();
+      }
+    },
+  });
 
   const handleTabChange = (tabId) => {
     const nextPath = getPathForTab(tabId);

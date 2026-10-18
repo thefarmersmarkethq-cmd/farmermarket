@@ -5,67 +5,9 @@ import Button from '../ui/Button';
 import Skeleton from '../ui/Skeleton';
 import ErrorState from '../ui/ErrorState';
 import useUIStore from '../../stores/useUIStore';
-import useWalletStore from '../../stores/useWalletStore';
 import useAuthStore from '../../stores/useAuthStore';
 import api from '../../services/api';
 import { formatCurrency } from '../../utils/format';
-
-// ── Inline modal for custom top-up amount ───────────────────────────────────
-const CustomTopUpModal = ({ onClose, onConfirm, loading }) => {
-  const [amount, setAmount] = useState('');
-  const inputRef = useRef(null);
-  useEffect(() => { inputRef.current?.focus(); }, []);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const val = parseInt(amount, 10);
-    if (!val || val < 100) return;
-    onConfirm(val);
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white w-full max-w-sm rounded-3xl p-7 shadow-level-3 border border-outline-variant/30 z-10 animate-in slide-in-from-bottom-4 duration-300">
-        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-1">Custom Top-Up</h3>
-        <p className="font-body text-sm text-on-surface-variant font-medium mb-6">Enter the amount you want to add to your wallet. Minimum ₦100.</p>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 font-display font-bold text-primary text-lg">₦</span>
-            <input
-              ref={inputRef}
-              type="number"
-              min="100"
-              step="50"
-              placeholder="e.g. 7500"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full pl-9 pr-5 py-3.5 rounded-xl border border-outline-variant bg-background font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all"
-            />
-          </div>
-          <div className="flex gap-2 flex-wrap">
-            {[1000, 2500, 5000, 15000].map(preset => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setAmount(String(preset))}
-                className="px-3 py-1.5 rounded-full border border-outline-variant/50 font-body text-xs font-bold text-on-surface-variant hover:border-primary hover:text-primary transition-all cursor-pointer"
-              >
-                ₦{preset.toLocaleString()}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-3 mt-2">
-            <Button type="button" variant="ghost" size="md" className="flex-1 font-bold" onClick={onClose}>Cancel</Button>
-            <Button type="submit" variant="primary" size="md" className="flex-1 font-bold" disabled={loading || !amount || parseInt(amount) < 100}>
-              {loading ? 'Processing...' : 'Top Up'}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-};
 
 // ── Inline modal for adding a new delivery address ──────────────────────────
 const AddAddressModal = ({ onClose, onSave }) => {
@@ -154,9 +96,6 @@ const AccountTab = () => {
   const settingsTab = useUIStore((s) => s.settingsTab);
   const setSettingsTab = useUIStore((s) => s.setSettingsTab);
   const showToast = useUIStore((s) => s.showToast);
-  const walletBalance = useWalletStore((s) => s.walletBalance);
-  const topUp = useWalletStore((s) => s.topUp);
-  const walletTransactions = useWalletStore((s) => s.walletTransactions);
   const user = useAuthStore((s) => s.user);
 
   // ── Profile form ────────────────────────────────────────────────────────
@@ -271,41 +210,10 @@ const AccountTab = () => {
     }
   };
 
-  // ── Wallet / top-up ─────────────────────────────────────────────────────
-  const [topUpLoading, setTopUpLoading] = useState(null);
-  const [showCustomTopUp, setShowCustomTopUp] = useState(false);
-  const [customTopUpLoading, setCustomTopUpLoading] = useState(false);
-
-  const handleTopUp = async (amount) => {
-    setTopUpLoading(amount);
-    try {
-      await topUp(amount);
-      showToast(`Successfully topped up ${formatCurrency(amount)}.`, 'success');
-    } catch (err) {
-      showToast(err.detail || 'Top-up failed. Please try again.', 'error');
-    } finally {
-      setTopUpLoading(null);
-    }
-  };
-
-  const handleCustomTopUp = async (amount) => {
-    setCustomTopUpLoading(true);
-    try {
-      await topUp(amount);
-      showToast(`Successfully topped up ${formatCurrency(amount)}.`, 'success');
-      setShowCustomTopUp(false);
-    } catch (err) {
-      showToast(err.detail || 'Top-up failed. Please try again.', 'error');
-    } finally {
-      setCustomTopUpLoading(false);
-    }
-  };
-
   const subTabs = [
     { id: 'profile', label: 'Profile' },
     { id: 'notifications', label: 'Notifications' },
     { id: 'security', label: 'Security' },
-    { id: 'payments', label: 'Payments' },
   ];
 
   const marketAlerts = [
@@ -323,13 +231,6 @@ const AccountTab = () => {
   return (
     <div className="animate-in fade-in duration-300">
       {/* Modals */}
-      {showCustomTopUp && (
-        <CustomTopUpModal
-          loading={customTopUpLoading}
-          onClose={() => setShowCustomTopUp(false)}
-          onConfirm={handleCustomTopUp}
-        />
-      )}
       {showAddressModal && (
         <AddAddressModal
           onClose={() => setShowAddressModal(false)}
@@ -623,112 +524,6 @@ const AccountTab = () => {
                 <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-2">Danger Zone</h3>
                 <p className="font-body text-sm text-on-surface-variant font-medium mb-8">Once you delete your account, there is no going back. Please be certain.</p>
                 <Button variant="ghost" className="!text-error !border-error/20 hover:!bg-error/5" onClick={() => setShowDeleteModal(true)}>Delete My Account</Button>
-              </section>
-            </div>
-          )}
-
-          {/* ── PAYMENTS TAB ───────────────────────────────────────────── */}
-          {settingsTab === 'payments' && (
-            <div className="flex flex-col gap-6 animate-in slide-in-from-bottom-2 duration-300">
-              <section className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-secondary-container/5 rounded-bl-full pointer-events-none"></div>
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-10 relative z-10">
-                  <div>
-                    <h3 className="font-display font-bold text-xl text-on-surface tracking-tight">Market Wallet</h3>
-                    <p className="font-body text-sm text-on-surface-variant font-medium mt-1">Stored funds for instant, one-click shopping.</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-body text-[10px] font-bold text-on-surface-variant uppercase tracking-widest opacity-60">Balance</p>
-                    <p className="font-display font-bold text-3xl text-primary tracking-tighter">{formatCurrency(walletBalance)}</p>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 flex-wrap relative z-10">
-                  <Button variant="primary" size="sm" className="font-bold !px-8" disabled={topUpLoading !== null} onClick={() => handleTopUp(5000)}>
-                    {topUpLoading === 5000 ? 'Processing...' : 'Top Up ₦5,000'}
-                  </Button>
-                  <Button variant="ghost" size="sm" className="font-bold !px-8" disabled={topUpLoading !== null} onClick={() => handleTopUp(10000)}>
-                    {topUpLoading === 10000 ? 'Processing...' : 'Top Up ₦10,000'}
-                  </Button>
-                  <Button variant="ghost" size="sm" className="font-bold !px-8" onClick={() => setShowCustomTopUp(true)}>
-                    Custom Amount
-                  </Button>
-                </div>
-              </section>
-
-              <section className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
-                <div className="flex items-center justify-between gap-4 mb-8">
-                  <h3 className="font-display font-bold text-xl text-on-surface tracking-tight">Saved Methods</h3>
-                  <Badge variant="green">2 Active</Badge>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
-                  <div className="rounded-3xl bg-primary text-white p-6 shadow-level-2 relative overflow-hidden group h-[200px] flex flex-col justify-between border-b-4 border-secondary-container">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-bl-full group-hover:scale-110 transition-transform duration-700"></div>
-                    <div className="relative z-10 flex justify-between items-start">
-                      <div className="w-10 h-6 bg-white/20 rounded-md"></div>
-                      <p className="font-body text-[10px] font-bold tracking-[0.2em] opacity-60">CARD · PRIMARY</p>
-                    </div>
-                    <div className="relative z-10">
-                      <p className="font-display font-bold text-2xl tracking-tighter">•••• •••• •••• 2048</p>
-                      <div className="flex justify-between items-center mt-6 text-[11px] font-bold uppercase tracking-widest opacity-80">
-                        <span>EXP 08/28</span>
-                        <span className="bg-white/20 px-2 py-1 rounded">{(fullName || 'ADEBAYO O.').toUpperCase().slice(0, 12)}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-3xl border-2 border-outline-variant/20 bg-surface-container-low p-6 flex flex-col justify-between h-[200px]">
-                    <div>
-                      <div className="flex justify-between items-start">
-                        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-primary shadow-sm">
-                          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 21v-4m18 4v-4M3 10h18M5 10V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3m0 11H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2z"></path></svg>
-                        </div>
-                        <p className="font-body text-[10px] font-bold tracking-[0.2em] text-on-surface-variant opacity-60 uppercase">READY</p>
-                      </div>
-                      <h4 className="font-display font-bold text-xl text-on-surface mt-6 tracking-tight">Bank Transfer</h4>
-                      <p className="font-body text-xs text-on-surface-variant font-medium mt-1">FCMB Virtual Account</p>
-                    </div>
-                    <button type="button" className="font-body text-xs text-primary font-bold hover:underline self-start cursor-pointer">Update Details</button>
-                  </div>
-                </div>
-
-                <button type="button" className="w-full py-4 rounded-2xl border-2 border-dashed border-outline-variant/50 text-on-surface-variant font-body font-bold text-sm hover:border-primary/50 hover:text-primary transition-all flex items-center justify-center gap-2 cursor-pointer">
-                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  Link New Method
-                </button>
-              </section>
-
-              <section className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
-                <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Wallet Activity</h3>
-                {walletTransactions.length === 0 ? (
-                  <p className="font-body text-sm text-on-surface-variant font-medium text-center py-8">No transactions yet. Top up your wallet to get started.</p>
-                ) : (
-                  <div className="flex flex-col gap-1">
-                    {walletTransactions.map((tx) => (
-                      <div key={tx.id} className="flex items-center justify-between py-4 border-b border-outline-variant/10 last:border-0 hover:bg-background/30 px-2 -mx-2 rounded-xl transition-colors">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center ${tx.amount > 0 ? 'bg-secondary-container/20 text-primary' : 'bg-surface-container text-on-surface-variant'}`}>
-                            {tx.amount > 0 ? (
-                              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
-                            ) : (
-                              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
-                            )}
-                          </div>
-                          <div>
-                            <p className="font-body font-bold text-on-surface">{tx.type} · {tx.id}</p>
-                            <p className="font-body text-[11px] text-on-surface-variant font-medium mt-0.5">{tx.date} · {tx.status}</p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className={`font-display font-bold ${tx.amount > 0 ? 'text-primary' : 'text-on-surface'}`}>
-                            {tx.amount > 0 ? '+' : ''}{formatCurrency(Math.abs(tx.amount))}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </section>
             </div>
           )}
