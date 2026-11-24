@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Signup from '../../pages/Signup';
 import Login from '../../pages/Login';
 import SavingsTab from '../../components/dashboard/SavingsTab';
+import WalletTab from '../../components/dashboard/WalletTab';
 import api from '../../services/api';
 
 vi.mock('../../services/api', () => ({ default: {
@@ -13,6 +14,15 @@ vi.mock('../../services/api', () => ({ default: {
 } }));
 beforeEach(() => { cleanup(); vi.resetAllMocks(); });
 const signup = (props) => render(<MemoryRouter><Signup {...props} /></MemoryRouter>);
+it('offers savings goal creation inside the wallet', async () => {
+  api.savings.status.mockResolvedValue({ enabled: true, account_ready: true });
+  api.savings.list.mockResolvedValue([]);
+  render(<WalletTab />);
+  expect(screen.getByRole('heading', { name: 'Market Wallet' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Create goal' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Target savings' })).toContainElement(screen.getByLabelText('Goal name'));
+  expect(screen.queryByRole('button', { name: 'View savings goals' })).not.toBeInTheDocument();
+});
 const fillBuyer = () => {
   fireEvent.change(screen.getByPlaceholderText('Amara'), { target: { value: 'Jane' } });
   fireEvent.change(screen.getByPlaceholderText('Bayo'), { target: { value: 'Doe' } });

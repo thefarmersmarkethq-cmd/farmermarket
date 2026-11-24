@@ -51,7 +51,7 @@ const AdminWalletsTab = ({
       <div className="animate-in fade-in duration-200 text-left grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
           <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Ledger & Transaction Audits</h3>
-          <EmptyState icon="💰" title="No transactions yet" />
+          <EmptyState title="No transactions yet" />
         </div>
       </div>
     );

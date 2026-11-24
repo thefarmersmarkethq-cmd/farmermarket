@@ -74,7 +74,7 @@ const VendorHomeTab = ({
             </h3>
             
             {stockAlerts.length === 0 ? (
-              <EmptyState icon="✅" title="All stocked up" message="All products are healthy and well-stocked." compact />
+              <EmptyState title="All stocked up" message="All products are healthy and well-stocked." compact />
             ) : (
               <div className="flex flex-col gap-3">
                 {stockAlerts.map(prod => (

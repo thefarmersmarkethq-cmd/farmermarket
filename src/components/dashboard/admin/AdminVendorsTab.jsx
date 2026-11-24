@@ -47,7 +47,7 @@ const AdminVendorsTab = ({ vendors, editingVendor, setEditingVendor, onApprove, 
     return (
       <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
         <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Partners & Vendors Management</h3>
-        <EmptyState icon="🏪" title="No vendors registered" />
+        <EmptyState title="No vendors registered" />
       </div>
     );
   }

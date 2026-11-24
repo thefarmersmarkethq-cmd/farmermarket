@@ -40,7 +40,7 @@ const OrderRow = ({ delivery, riders, isSelected, onSelect, onDispatch }) => {
             {delivery.items} → <span className="text-primary">{delivery.customerName || 'Customer'}</span>
           </p>
           <p className="text-xs text-on-surface-variant mt-0.5 truncate">
-            📍 {delivery.pickupHub || 'Distribution Hub'} → {delivery.consumerAddress || 'Delivery Address'}
+             {delivery.pickupHub || 'Distribution Hub'} → {delivery.consumerAddress || 'Delivery Address'}
           </p>
         </div>
         <div className="text-right shrink-0">

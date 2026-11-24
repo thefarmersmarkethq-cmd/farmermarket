@@ -74,7 +74,7 @@ const AdminOrdersTab = ({ orders, trackingOrder, setTrackingOrder, onResolveDisp
     return (
       <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
         <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Operations & Order Fulfillment</h3>
-        <EmptyState icon="📋" title="No orders found" message="No orders match current filters." />
+        <EmptyState title="No orders found" message="No orders match current filters." />
       </div>
     );
   }

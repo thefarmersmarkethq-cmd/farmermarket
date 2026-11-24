@@ -7,7 +7,6 @@ import ProductDetailsModal from '../components/dashboard/ProductDetailsModal';
 import HomeTab from '../components/dashboard/HomeTab';
 import BrowseTab from '../components/dashboard/BrowseTab';
 import OrdersTab from '../components/dashboard/OrdersTab';
-import SavingsTab from '../components/dashboard/SavingsTab';
 import WalletTab from '../components/dashboard/WalletTab';
 import WishlistTab from '../components/dashboard/WishlistTab';
 import AccountTab from '../components/dashboard/AccountTab';
@@ -24,7 +23,6 @@ const TABS = [
   { id: 'browse', label: 'Marketplace', slug: 'browse', icon: Icons.Store },
   { id: 'orders', label: 'My Orders', slug: 'orders', icon: Icons.Truck },
   { id: 'wallet', label: 'Wallet', slug: 'wallet', icon: Icons.Wallet },
-  { id: 'savings', label: 'Target Savings', slug: 'savings', icon: Icons.Wallet },
   { id: 'wishlist', label: 'Saved Items', slug: 'wishlist', icon: Icons.Heart },
   { id: 'account', label: 'Settings', slug: 'account', icon: Icons.Settings },
 ];
@@ -34,6 +32,7 @@ const getTabFromPath = (pathname) => {
   const prefix = `${CUSTOMER_DASHBOARD_BASE}/`;
   if (!pathname.startsWith(prefix)) return null;
   const slug = pathname.slice(prefix.length);
+  if (slug === 'savings') return 'wallet';
   return TABS.find((t) => t.slug === slug)?.id ?? null;
 };
 
@@ -60,7 +59,6 @@ const CustomerDashboard = () => {
     browse: 'Marketplace',
     orders: 'My Orders',
     wallet: 'Market Wallet',
-    savings: 'Target Savings',
     wishlist: 'Saved Items',
     account: 'Settings',
   }[activeTab || 'home'];
@@ -77,11 +75,15 @@ const CustomerDashboard = () => {
 
   // Handle tab changes via URL
   useEffect(() => {
+    if (location.pathname === `${CUSTOMER_DASHBOARD_BASE}/savings`) {
+      navigate(`${CUSTOMER_DASHBOARD_BASE}/wallet#savings`, { replace: true });
+      return;
+    }
     if (!activeTab) {
       navigate(CUSTOMER_DASHBOARD_BASE, { replace: true });
       return;
     }
-  }, [activeTab, navigate]);
+  }, [activeTab, navigate, location.pathname]);
 
   const handleTabChange = (tabId) => {
     const path = getPathForTab(tabId);
@@ -98,8 +100,7 @@ const CustomerDashboard = () => {
     home: <HomeTab onNavigate={handleTabChange} />,
     browse: <BrowseTab onNavigate={handleTabChange} />,
     orders: <OrdersTab onNavigate={handleTabChange} />,
-    wallet: <WalletTab onNavigate={handleTabChange} />,
-    savings: <SavingsTab />,
+    wallet: <WalletTab />,
     wishlist: <WishlistTab onNavigate={handleTabChange} />,
     account: <AccountTab />,
   };

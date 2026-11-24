@@ -246,7 +246,6 @@ const BrowseTab = ({ onNavigate }) => {
         <Skeleton variant="product-grid" count={8} />
       ) : filteredProducts.length === 0 ? (
         <EmptyState
-          icon="🔍"
           title="No products match your filters"
           message="Try clearing search parameters or adjusting the price range bounds."
           action={{ label: 'Clear Filters', onClick: handleClearFilters }}

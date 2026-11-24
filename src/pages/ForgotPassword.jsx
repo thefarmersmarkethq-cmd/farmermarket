@@ -104,7 +104,7 @@ const ForgotPassword = () => {
         {devOtp && (
           <div className="mt-6 p-5 bg-amber-50 border border-amber-200 rounded-2xl text-center">
             <p className="font-body text-xs font-bold text-amber-700 uppercase tracking-widest mb-3">
-              ⚠️ Email Disabled — Your Reset Code
+               Email Disabled — Your Reset Code
             </p>
             <p className="font-display font-black text-4xl tracking-[0.2em] text-on-surface mb-4">
               {devOtp}

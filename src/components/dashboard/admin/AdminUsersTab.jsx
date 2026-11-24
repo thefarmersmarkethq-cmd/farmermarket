@@ -40,7 +40,7 @@ const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowT
     return (
       <div className="animate-in fade-in duration-200 text-left bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
         <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Active User Registry</h3>
-        <EmptyState icon="👥" title="No users found" />
+        <EmptyState title="No users found" />
       </div>
     );
   }

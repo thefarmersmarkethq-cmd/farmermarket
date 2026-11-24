@@ -109,7 +109,7 @@ const VendorEarningsTab = ({
         
         <div className="flex flex-col gap-3">
           {payoutHistory.length === 0 ? (
-            <EmptyState icon="💰" title="No payouts yet" message="No previous payouts completed." compact />
+            <EmptyState title="No payouts yet" message="No previous payouts completed." compact />
           ) : (
             payoutHistory.map((tx) => (
               <div key={tx.id} className="flex justify-between items-center py-4 border-b border-outline-variant/10 last:border-0 hover:bg-background/20 px-2 -mx-2 rounded-xl transition-colors">

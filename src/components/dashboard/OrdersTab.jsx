@@ -198,7 +198,6 @@ const OrdersTab = ({ onNavigate }) => {
         </div>
       ) : filteredOrders.length === 0 ? (
         <EmptyState
-          icon="📦"
           title="No orders in this status"
           message="Switch filters or place a fresh order from the browse page."
           action={{ label: 'Browse Products', onClick: () => onNavigate && onNavigate('browse') }}

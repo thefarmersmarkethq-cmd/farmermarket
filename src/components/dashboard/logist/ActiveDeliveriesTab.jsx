@@ -109,7 +109,7 @@ const ActiveDeliveriesTab = ({
                   </div>
                   <div className="col-span-2">
                     <p className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-1">Destination</p>
-                    <p className="font-body text-slate-400 text-xs truncate">📍 {order.delivery_address || 'Not specified'}</p>
+                    <p className="font-body text-slate-400 text-xs truncate"> {order.delivery_address || 'Not specified'}</p>
                   </div>
                 </div>
 

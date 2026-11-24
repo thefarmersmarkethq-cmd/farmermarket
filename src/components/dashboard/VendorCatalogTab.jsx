@@ -65,7 +65,6 @@ const VendorCatalogTab = ({
         </div>
       ) : products.length === 0 ? (
         <EmptyState
-          icon="🌱"
           title="No items listed"
           message="Get started by listing your first fresh harvest on the marketplace catalog."
           action={{ label: 'List Product', onClick: onCreateProductClick }}

@@ -82,7 +82,7 @@ const VendorOpsTab = ({
               <Skeleton variant="order-row" count={4} />
             </div>
           ) : orders.length === 0 ? (
-            <EmptyState icon="✅" title="All caught up" message="No pending orders in your fulfillment queue." compact />
+            <EmptyState title="All caught up" message="No pending orders in your fulfillment queue." compact />
           ) : (
             orders.map(order => (
               <div key={order.id} className="p-5 rounded-3xl bg-surface-container-low border border-outline-variant/10 flex flex-col md:flex-row md:items-center justify-between gap-4 group hover:bg-white hover:shadow-soft transition-all">

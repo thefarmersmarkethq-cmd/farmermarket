@@ -35,9 +35,9 @@ const elapsed = (dispatchedAt) => {
 };
 
 const SECTIONS = [
-  { id: 'board', label: '🗺️ Delivery Board' },
-  { id: 'hubs',  label: '🏢 Hubs & Zones' },
-  { id: 'riders', label: '🏍️ Riders' },
+  { id: 'board', label: 'Delivery Board' },
+  { id: 'hubs',  label: 'Hubs & Zones' },
+  { id: 'riders', label: 'Riders' },
 ];
 
 // ─────────────────────────────────────────────────────────────────
@@ -100,7 +100,6 @@ const DeliveryBoard = ({ deliveries, riders, onMarkDelivered, onAssignRider, loa
       {/* Delivery cards */}
       {filtered.length === 0 ? (
         <EmptyState
-          icon="🎉"
           title="No active deliveries"
           message="All current orders have been delivered or none are in transit."
         />
@@ -277,7 +276,7 @@ const HubsPanel = ({ hubs, onAddHub, onRemoveHub }) => {
 
       {/* Hubs Grid */}
       {hubs.length === 0 ? (
-        <EmptyState icon="🏢" title="No hubs configured" message="Add your first delivery hub to start managing zones." />
+        <EmptyState title="No hubs configured" message="Add your first delivery hub to start managing zones." />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {hubs.map((hub) => (
@@ -422,7 +421,7 @@ const RidersPanel = ({ riders, hubs, onAddRider, onUpdateRider, onRemoveRider })
 
       {/* Riders Table/Cards */}
       {riders.length === 0 ? (
-        <EmptyState icon="🏍️" title="No riders registered" message="Add your first rider to enable delivery assignments." />
+        <EmptyState title="No riders registered" message="Add your first rider to enable delivery assignments." />
       ) : (
         <>
           {/* Mobile card view */}

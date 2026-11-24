@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
-import Skeleton from '../ui/Skeleton';
+import SavingsTab from './SavingsTab';
 import useWalletStore from '../../stores/useWalletStore';
 import useAuthStore from '../../stores/useAuthStore';
 import useUIStore from '../../stores/useUIStore';
@@ -68,7 +68,7 @@ const CustomTopUpModal = ({ onClose, onConfirm, loading }) => {
   );
 };
 
-const WalletTab = ({ onNavigate }) => {
+const WalletTab = () => {
   const walletBalance = useWalletStore((s) => s.walletBalance);
   const topUp = useWalletStore((s) => s.topUp);
   const walletTransactions = useWalletStore((s) => s.walletTransactions);
@@ -203,7 +203,9 @@ const WalletTab = ({ onNavigate }) => {
         </div>
       </div>
 
-      <section className="bg-white rounded-3xl p-6 border border-outline-variant/30"><h3 className="font-display font-bold text-xl">Target Savings</h3><p className="my-3">Plan ahead for food purchases with Cowrywise.</p><Button onClick={() => onNavigate('savings')}>View savings goals</Button></section>
+      <section id="savings" aria-label="Target savings" className="border-t border-outline-variant/40 pt-6 sm:pt-8 scroll-mt-20">
+        <SavingsTab />
+      </section>
 
       {/* Two Column Grid: Saved Payment Methods & Security */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -273,12 +275,11 @@ const WalletTab = ({ onNavigate }) => {
             </p>
             <div className="flex flex-col gap-3.5">
               {[
-                { title: 'Instant Farm Checkout', desc: 'No OTP delay; one-click confirm & pay for fresh produce.', icon: '⚡' },
-                { title: 'Zero Transaction Fees', desc: 'Pay ₦0 processing fee when checking out directly with wallet balance.', icon: '🏷️' },
-                { title: 'Automated Refund Guarantee', desc: 'Cancelled or returned orders are instantly refunded to your wallet balance.', icon: '🛡️' },
+                { title: 'Instant Farm Checkout', desc: 'No OTP delay; one-click confirm & pay for fresh produce.' },
+                { title: 'Zero Transaction Fees', desc: 'Pay ₦0 processing fee when checking out directly with wallet balance.' },
+                { title: 'Automated Refund Guarantee', desc: 'Cancelled or returned orders are instantly refunded to your wallet balance.' },
               ].map((b) => (
                 <div key={b.title} className="flex items-start gap-3 p-3.5 rounded-2xl bg-surface-container-low border border-outline-variant/20">
-                  <span className="text-xl shrink-0">{b.icon}</span>
                   <div>
                     <p className="font-body font-bold text-xs sm:text-sm text-on-surface">{b.title}</p>
                     <p className="font-body text-[11px] sm:text-xs text-on-surface-variant font-medium mt-0.5">{b.desc}</p>
