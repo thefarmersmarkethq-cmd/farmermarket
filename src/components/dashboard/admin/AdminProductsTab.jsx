@@ -17,7 +17,7 @@ const renderBadge = (status) => {
   else classes = 'bg-surface-container text-on-surface-variant';
   return (
     <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider ${classes}`}>
-      {status}
+      {status === 'Approved' ? 'Published' : status}
     </span>
   );
 };
@@ -40,6 +40,11 @@ const AdminProductsTab = ({
   onRetry,
 }) => {
   const showToast = useUIStore((s) => s.showToast);
+  const [busyId, setBusyId] = useState(null);
+  const runAction = async (id, action) => {
+    setBusyId(id);
+    try { await action(id); } finally { setBusyId(null); }
+  };
   const [visibleCount, setVisibleCount] = useState(15);
   const PAGE_SIZE = 15;
 
@@ -56,7 +61,7 @@ const AdminProductsTab = ({
     return (
       <div className="animate-in fade-in duration-200 text-left">
         <div className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
-          <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Product Catalog Audit</h3>
+          <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Farmer Product Submissions</h3>
           <div className="flex flex-col gap-4">
             <Skeleton variant="order-row" count={5} />
           </div>
@@ -77,7 +82,7 @@ const AdminProductsTab = ({
     return (
       <div className="animate-in fade-in duration-200 text-left grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
-          <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Product Catalog Audit</h3>
+          <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Farmer Product Submissions</h3>
           <EmptyState icon="🌱" title="No products listed" message="No products in the catalog yet." />
         </div>
       </div>
@@ -90,7 +95,8 @@ const AdminProductsTab = ({
     <div className="animate-in fade-in duration-200 text-left grid grid-cols-1 lg:grid-cols-3 gap-8">
       {/* Products Catalog Table */}
       <div className="lg:col-span-2 bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
-        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Product Catalog Audit</h3>
+        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Farmer Product Submissions</h3>
+        <p className="font-body text-sm text-on-surface-variant mb-6">Review farmer submissions, edit the selling price and available stock, then publish to make a product available to buyers.</p>
         <div className="overflow-x-auto no-scrollbar">
           <table className="w-full text-left border-collapse min-w-[640px]">
             <thead>
@@ -125,14 +131,14 @@ const AdminProductsTab = ({
                   <td className="py-4">{renderBadge(p.status)}</td>
                   <td className="py-4 text-right">
                     <div className="flex gap-2 justify-end">
-                      {p.status === 'Pending Approval' && (
+                      {p.status !== 'Approved' && (
                         <>
-                          <Button variant="primary" size="xs" className="!px-2.5 font-bold" onClick={() => { onApproveProduct(p.id); showToast('Product approved.', 'success'); }}>Approve</Button>
-                          <Button variant="ghost" size="xs" className="!px-2.5 !bg-error/5 hover:!bg-error/15 !text-error font-bold" onClick={() => { onRejectProduct(p.id); showToast('Product rejected.', 'warning'); }}>Reject</Button>
+                          <Button variant="primary" size="xs" className="!px-2.5 font-bold" disabled={busyId !== null || p.stock <= 0} onClick={() => runAction(p.id, onApproveProduct)}>Publish</Button>
+                          <Button variant="ghost" size="xs" className="!px-2.5 !bg-error/5 hover:!bg-error/15 !text-error font-bold" disabled={busyId !== null} onClick={() => runAction(p.id, onRejectProduct)}>Reject</Button>
                         </>
                       )}
                       <button onClick={() => { setEditingProduct(p); showToast('Opening product editor.', 'info'); }} className="font-body text-xs text-primary font-bold hover:underline ml-2 cursor-pointer">Edit</button>
-                      <button onClick={() => { onRemoveProduct(p.id); showToast('Product removed.', 'warning'); }} className="font-body text-xs text-error font-bold hover:underline ml-2 cursor-pointer">Remove</button>
+                      <button disabled={busyId !== null} onClick={() => runAction(p.id, onRemoveProduct)} className="font-body text-xs text-error font-bold hover:underline ml-2 cursor-pointer">Remove</button>
                     </div>
                   </td>
                 </tr>
@@ -197,7 +203,7 @@ const AdminProductsTab = ({
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="font-body font-bold text-sm text-on-surface">Price (₦)</label>
-              <input type="number" value={editingProduct.priceValue} onChange={(e) => setEditingProduct({ ...editingProduct, priceValue: Number(e.target.value) })} className="w-full px-4 py-2.5 rounded-xl border border-outline-variant font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20" />
+              <input type="number" value={editingProduct.priceValue} onChange={(e) => setEditingProduct({ ...editingProduct, priceValue: Number(e.target.value), priceKobo: Math.round(Number(e.target.value) * 100) })} className="w-full px-4 py-2.5 rounded-xl border border-outline-variant font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20" />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="font-body font-bold text-sm text-on-surface">Available Stock (kg)</label>

@@ -13,8 +13,11 @@ Allow: /
 # Public pages worth indexing are allowed (default). Explicitly keep
 # auth, account and dashboard flows out of the index:
 Disallow: /login
+Disallow: /farmer/
 Disallow: /vendor-login
 Disallow: /admin-login
+Disallow: /rider-login
+Disallow: /rider-signup
 Disallow: /signup
 Disallow: /forgot-password
 Disallow: /reset-password

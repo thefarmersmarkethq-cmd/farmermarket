@@ -143,7 +143,7 @@ const AdminDashboard = () => {
   };
   const handleApproveProduct = async (id) => {
     const ok = await approveProduct(id);
-    showToast(ok ? 'Product approved.' : 'Failed to approve product.', ok ? 'success' : 'error');
+    showToast(ok ? 'Product published to the marketplace.' : 'Failed to publish product.', ok ? 'success' : 'error');
   };
   const handleRejectProduct = async (id) => {
     const ok = await rejectProduct(id);

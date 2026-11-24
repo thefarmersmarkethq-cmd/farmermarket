@@ -38,6 +38,7 @@ const TermsOfService = React.lazy(() => import('./pages/TermsOfService'));
 const PrivacyPolicy = React.lazy(() => import('./pages/PrivacyPolicy'));
 const LogistLogin = React.lazy(() => import('./pages/LogistLogin'));
 const RiderLogin = React.lazy(() => import('./pages/RiderLogin'));
+const RiderSignup = React.lazy(() => import('./pages/RiderSignup'));
 const LogistSignup = React.lazy(() => import('./pages/LogistSignup'));
 const LogistForgotPassword = React.lazy(() => import('./pages/LogistForgotPassword'));
 const LogistResetPassword = React.lazy(() => import('./pages/LogistResetPassword'));
@@ -61,14 +62,15 @@ function ScrollToTop() {
  * While validation is in progress, shows a loading spinner.
  * On 401/validation failure, redirects to the appropriate login page.
  */
-const AuthGuard = ({ children, requiredRole, loginPath }) => {
-  const { isAuthenticated, role, isAuthLoading } = useAuthStore();
+export const AuthGuard = ({ children, requiredRole, loginPath }) => {
+  usePageMeta({ title: 'Private Dashboard', noindex: true });
+  const { isAuthenticated, role, isAuthLoading, offline } = useAuthStore();
 
   if (isAuthLoading) {
     return <LoadingScreen />;
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || (offline && requiredRole !== 'customer')) {
     return <Navigate to={loginPath} replace />;
   }
 
@@ -114,7 +116,7 @@ function AuthExpiredHandler() {
   useEffect(() => {
     const handler = () => {
       const path = location.pathname;
-      if (path.includes('/dashboard/vendor')) navigate('/vendor-login', { replace: true });
+      if (path.includes('/farmer/dashboard')) navigate('/farmer/login', { replace: true });
       else if (path.includes('/dashboard/admin')) navigate('/admin-login', { replace: true });
       else if (path.includes('/dashboard/rider')) navigate('/rider-login', { replace: true });
       else if (path.includes('/dashboard/logist')) navigate('/logist-login', { replace: true });
@@ -169,10 +171,14 @@ function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/vendor-login" element={<VendorLogin />} />
+          <Route path="/farmer/login" element={<VendorLogin />} />
+          <Route path="/farmer/signup" element={<Signup farmerPortal />} />
+          <Route path="/vendor-login" element={<Navigate to="/farmer/login" replace />} />
+          <Route path="/dashboard/vendor/*" element={<Navigate to="/farmer/dashboard" replace />} />
           <Route path="/admin-login" element={<AdminLogin />} />
           <Route path="/logist-login" element={<LogistLogin />} />
           <Route path="/rider-login" element={<RiderLogin />} />
+          <Route path="/rider-signup" element={<RiderSignup />} />
           <Route path="/logist-signup" element={<LogistSignup />} />
           <Route path="/logist-forgot-password" element={<LogistForgotPassword />} />
           <Route path="/logist-reset-password" element={<LogistResetPassword />} />
@@ -229,9 +235,9 @@ function App() {
             }
           />
           <Route
-            path="/dashboard/vendor/*"
+            path="/farmer/dashboard/*"
             element={
-              <AuthGuard requiredRole="vendor" loginPath="/vendor-login">
+              <AuthGuard requiredRole="vendor" loginPath="/farmer/login">
                 <VendorDashboard />
               </AuthGuard>
             }
@@ -270,7 +276,7 @@ function App() {
           <Route path="/tracking" element={<Navigate to="/dashboard/customer/orders" replace />} />
           <Route path="/help" element={<Navigate to="/contact" replace />} />
           <Route path="/faq" element={<Navigate to="/about" replace />} />
-          <Route path="/vendor" element={<Navigate to="/vendor-login" replace />} />
+          <Route path="/vendor" element={<Navigate to="/farmer/login" replace />} />
           <Route path="/admin" element={<Navigate to="/admin-login" replace />} />
           <Route path="/logistics" element={<Navigate to="/logist-login" replace />} />
           <Route path="/dispatch" element={<Navigate to="/logist-login" replace />} />

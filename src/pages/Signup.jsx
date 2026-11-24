@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Button from '../components/ui/Button';
 import { usePageMeta } from '../hooks/usePageMeta';
 import api from '../services/api';
 
-const Signup = () => {
+const Signup = ({ farmerPortal = false }) => {
   usePageMeta({
     title: 'Sign Up',
-    description: 'Create a free Farmers Market account — buy fresh Nigerian farm produce or sell as a verified farmer.',
+    description: 'Create your Farmers Market account.',
     noindex: true,
   });
   const navigate = useNavigate();
-  const location = useLocation();
-  const defaultRole = location.state?.role || 'buyer';
-  const [role, setRole] = useState(defaultRole);
+  const [accountType, setAccountType] = useState('individual');
+  const [businessName, setBusinessName] = useState('');
+  const [businessPhone, setBusinessPhone] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -32,16 +32,24 @@ const Signup = () => {
       return;
     }
 
+    if (!farmerPortal && accountType === 'business' && (!businessName.trim() || !businessPhone.trim())) {
+      setError('Enter your business name and phone number.');
+      return;
+    }
     setLoading(true);
     setError('');
 
     try {
-      const apiRole = role === 'farmer' ? 'vendor' : 'customer';
+      const apiRole = farmerPortal ? 'vendor' : 'customer';
       await api.auth.register({
         email,
         password,
         full_name: `${firstName} ${lastName}`,
         role: apiRole,
+        ...(!farmerPortal && {
+          account_type: accountType,
+          ...(accountType === 'business' && { business_name: businessName.trim(), business_phone: businessPhone.trim() }),
+        }),
       });
 
       // Navigate to OTP verification page to verify user
@@ -75,36 +83,48 @@ const Signup = () => {
             <span className="font-display font-bold text-primary text-2xl tracking-tight">Farmers</span>
             <span className="font-display font-bold text-secondary-container text-2xl tracking-tight ml-1">Market</span>
           </Link>
-          <h1 className="font-display font-bold text-3xl text-on-surface tracking-tight">Start your journey.</h1>
+          <h1 className="font-display font-bold text-3xl text-on-surface tracking-tight">{farmerPortal ? 'Join the farmer portal.' : 'Start buying fresh.'}</h1>
           <p className="font-body text-on-surface-variant mt-2 font-medium">Connecting farms to urban Nigerian tables.</p>
         </div>
 
-        {/* Role Toggle */}
+        {!farmerPortal && <>
+        <p className="font-body font-bold text-sm mb-2">I am buying as</p>
         <div className="grid grid-cols-2 p-1 bg-surface-container rounded-2xl mb-8 relative">
           <div 
             className="absolute top-1 bottom-1 bg-surface-container-lowest rounded-xl shadow-sm transition-transform duration-300 ease-out"
             style={{ 
               width: 'calc(50% - 4px)',
-              transform: role === 'buyer' ? 'translateX(0)' : 'translateX(calc(100% + 4px))'
+              transform: accountType === 'individual' ? 'translateX(0)' : 'translateX(calc(100% + 4px))'
             }}
           ></div>
           <button 
             type="button"
-            onClick={() => setRole('buyer')}
-            className={`relative z-10 py-3.5 font-body text-sm font-bold transition-colors duration-200 cursor-pointer ${role === 'buyer' ? 'text-on-surface' : 'text-on-surface-variant'}`}
+            onClick={() => setAccountType('individual')}
+            aria-pressed={accountType === 'individual'}
+            className={`relative z-10 py-3.5 font-body text-sm font-bold cursor-pointer ${accountType === 'individual' ? 'text-on-surface' : 'text-on-surface-variant'}`}
           >
-            I want to Buy
+            An individual
           </button>
           <button 
             type="button"
-            onClick={() => setRole('farmer')}
-            className={`relative z-10 py-3.5 font-body text-sm font-bold transition-colors duration-200 cursor-pointer ${role === 'farmer' ? 'text-on-surface' : 'text-on-surface-variant'}`}
+            onClick={() => setAccountType('business')}
+            aria-pressed={accountType === 'business'}
+            className={`relative z-10 py-3.5 font-body text-sm font-bold cursor-pointer ${accountType === 'business' ? 'text-on-surface' : 'text-on-surface-variant'}`}
           >
-            I am a Farmer
+            A business
           </button>
         </div>
+        </>}
 
         <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+          {!farmerPortal && accountType === 'business' && <>
+            <label className="font-body font-bold text-sm">Business name
+              <input required maxLength={200} value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="mt-2 w-full px-5 py-3.5 rounded-xl border border-outline-variant" />
+            </label>
+            <label className="font-body font-bold text-sm">Business phone
+              <input required type="tel" maxLength={30} value={businessPhone} onChange={(e) => setBusinessPhone(e.target.value)} className="mt-2 w-full px-5 py-3.5 rounded-xl border border-outline-variant" />
+            </label>
+          </>}
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
               <label className="font-body font-bold text-sm text-on-surface">First Name</label>
@@ -168,7 +188,7 @@ const Signup = () => {
         </form>
 
         <p className="font-body text-sm text-on-surface-variant font-medium text-center mt-10">
-          Already have an account? <Link to="/login" className="text-primary font-bold hover:underline">Log in</Link>
+          Already have an account? <Link to={farmerPortal ? '/farmer/login' : '/login'} className="text-primary font-bold hover:underline">Log in</Link>
         </p>
       </motion.div>
     </div>

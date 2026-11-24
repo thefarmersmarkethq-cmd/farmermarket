@@ -32,7 +32,7 @@ const useAdminStore = create((set, get) => ({
       const [kpiRes, vendorsRes, productsRes, ordersRes, walletHistoryRes, configRes, categoriesRes] = await Promise.allSettled([
         api.analytics.getKPI(),
         api.vendors.list(),
-        api.products.list(),
+        api.products.listSubmissions(),
         api.orders.list(),
         api.wallet.getHistory(),
         api.admin.getConfig(),
@@ -78,7 +78,8 @@ const useAdminStore = create((set, get) => ({
           stock: p.stock || 0,
           status: p.status || 'Pending Approval',
           origin: p.origin || '',
-          vendor: 'Vendor',
+          vendor: p.vendor?.display_name || p.vendor_name || p.vendor_id || 'Farmer',
+          description: p.description || '',
           image: p.image_url || '/product_rice.png',
         }));
       }
@@ -122,7 +123,7 @@ const useAdminStore = create((set, get) => ({
         }));
       }
 
-      set({ ...updates, loading: false });
+      set({ ...updates, loading: false, error: productsRes.status === 'rejected' ? 'Unable to load farmer submissions. The backend must support GET /admin/products.' : null });
     } catch (err) {
       set({ loading: false, error: err.detail || 'Failed to load admin data.' });
     }
@@ -219,7 +220,7 @@ const useAdminStore = create((set, get) => ({
       await api.products.update(product.id, {
         name: product.name,
         category: product.category,
-        price: product.priceKobo || (product.priceValue || 0) * 100,
+        price: Math.round((product.priceValue || 0) * 100),
         stock: product.stock,
         origin: product.origin,
         description: product.description,

@@ -140,17 +140,6 @@ const Login = () => {
               </Button>
             </form>
 
-            <div className="relative my-8">
-              <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-outline-variant"></div></div>
-              <div className="relative flex justify-center text-xs uppercase tracking-widest"><span className="bg-surface-container-lowest px-4 text-on-surface-variant font-bold font-body">or continue with</span></div>
-            </div>
-
-            <p className="font-body text-sm text-on-surface-variant font-medium text-center mt-12">
-              Are you a farmer? <Link to="/vendor-login" className="text-primary font-bold hover:underline">Vendor Portal Login</Link>
-            </p>
-            <p className="font-body text-sm text-on-surface-variant font-medium text-center mt-2">
-              System Admin? <Link to="/admin-login" className="text-primary font-bold hover:underline font-display">System Console Login</Link>
-            </p>
             <p className="font-body text-sm text-on-surface-variant font-medium text-center mt-6">
               New to Farmers Market? <Link to="/signup" className="text-primary font-bold hover:underline">Start Buying</Link>
             </p>

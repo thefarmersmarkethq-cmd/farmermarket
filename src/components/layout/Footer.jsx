@@ -74,7 +74,6 @@ const Footer = () => {
               {[
                 { label: 'About Farmers Market', href: '/about', internal: true },
                 { label: 'How It Works', href: '/#how-it-works', internal: false },
-                { label: 'Partner Farms', href: '/vendor-login', internal: true },
                 { label: 'Careers', href: '/about', internal: true },
                 { label: 'Blog', href: '/#products', internal: false },
               ].map((link) => (

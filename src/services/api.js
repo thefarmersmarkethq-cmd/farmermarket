@@ -169,7 +169,7 @@ async function request(path, options = {}, retryOpts = {}) {
 
   // Idempotency for non-idempotent writes: prevents duplicate orders/charges on retry
   const method = (options.method || 'GET').toUpperCase();
-  if (['POST', 'PATCH'].includes(method) && (path.startsWith('/orders') || path.startsWith('/wallet') || path.startsWith('/disputes'))) {
+  if (['POST', 'PATCH'].includes(method) && (path.startsWith('/orders') || path.startsWith('/wallet') || path.startsWith('/savings') || path.startsWith('/disputes'))) {
     headers['Idempotency-Key'] = options.idempotencyKey || (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   }
 
@@ -220,7 +220,10 @@ async function request(path, options = {}, retryOpts = {}) {
           continue;
         }
         // Queue for replay when online
-        enqueue({ method: options.method || 'GET', url: path, body: options.body });
+        // Never persist passwords or verification codes in the offline queue.
+        if (!path.startsWith('/auth/')) {
+          enqueue({ method: options.method || 'GET', url: path, body: options.body });
+        }
         throw networkErr;
       }
 
@@ -439,6 +442,10 @@ const api = {
      */
     list: (filters = {}) => request('/products/', { params: filters }),
 
+    // These authenticated endpoints must include unpublished farmer submissions.
+    listSubmissions: () => request('/admin/products', { expectedShape: 'array' }),
+    listMine: () => request('/vendors/me/products', { expectedShape: 'array' }),
+
     /** Get a single product by ID. */
     get: (id) => request(`/products/${encodeURIComponent(id)}`),
 
@@ -482,6 +489,18 @@ const api = {
     /** Batch retrieve products by ID array */
     getBatch: (ids) =>
       request('/products/batch', { method: 'POST', body: { ids } }),
+  },
+
+  // Cowrywise is accessed only through our authenticated backend.
+  savings: {
+    status: () => request('/savings/status', {}, { maxRetries: 0 }),
+    list: () => request('/savings/', { expectedShape: 'array' }, { maxRetries: 0 }),
+    create: (goal, idempotencyKey) => request('/savings/', {
+      method: 'POST', body: goal, idempotencyKey,
+    }, { maxRetries: 0 }),
+    fund: (id, amountKobo, idempotencyKey) => request('/savings/' + encodeURIComponent(id) + '/fund', {
+      method: 'POST', body: { amount_kobo: amountKobo }, idempotencyKey,
+    }, { maxRetries: 0 }),
   },
 
   // ─────────────── Orders ───────────────

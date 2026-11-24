@@ -7,6 +7,7 @@ import ProductDetailsModal from '../components/dashboard/ProductDetailsModal';
 import HomeTab from '../components/dashboard/HomeTab';
 import BrowseTab from '../components/dashboard/BrowseTab';
 import OrdersTab from '../components/dashboard/OrdersTab';
+import SavingsTab from '../components/dashboard/SavingsTab';
 import WalletTab from '../components/dashboard/WalletTab';
 import WishlistTab from '../components/dashboard/WishlistTab';
 import AccountTab from '../components/dashboard/AccountTab';
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'browse', label: 'Marketplace', slug: 'browse', icon: Icons.Store },
   { id: 'orders', label: 'My Orders', slug: 'orders', icon: Icons.Truck },
   { id: 'wallet', label: 'Wallet', slug: 'wallet', icon: Icons.Wallet },
+  { id: 'savings', label: 'Target Savings', slug: 'savings', icon: Icons.Wallet },
   { id: 'wishlist', label: 'Saved Items', slug: 'wishlist', icon: Icons.Heart },
   { id: 'account', label: 'Settings', slug: 'account', icon: Icons.Settings },
 ];
@@ -58,6 +60,7 @@ const CustomerDashboard = () => {
     browse: 'Marketplace',
     orders: 'My Orders',
     wallet: 'Market Wallet',
+    savings: 'Target Savings',
     wishlist: 'Saved Items',
     account: 'Settings',
   }[activeTab || 'home'];
@@ -96,6 +99,7 @@ const CustomerDashboard = () => {
     browse: <BrowseTab onNavigate={handleTabChange} />,
     orders: <OrdersTab onNavigate={handleTabChange} />,
     wallet: <WalletTab onNavigate={handleTabChange} />,
+    savings: <SavingsTab />,
     wishlist: <WishlistTab onNavigate={handleTabChange} />,
     account: <AccountTab />,
   };

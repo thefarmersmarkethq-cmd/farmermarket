@@ -63,11 +63,11 @@ const useProductStore = create((set, get) => ({
 
   /** Fetch all products from API and map them */
   fetchProducts: async () => {
-    set({ loading: true });
+    set({ loading: true, error: null });
     try {
-      const data = await api.products.list();
+      const data = await api.products.list({ status: 'Approved', in_stock: true });
       if (Array.isArray(data)) {
-        const mapped = data.map((p) => ({
+        const mapped = data.filter((p) => p.status === 'Approved' && Number(p.stock) > 0).map((p) => ({
           id: p.id,
           name: p.name,
           category: p.category,
@@ -92,9 +92,11 @@ const useProductStore = create((set, get) => ({
           productQuantities: quantities,
           loading: false,
         });
+      } else {
+        throw { detail: 'Invalid product response.' };
       }
     } catch (err) {
-      set({ loading: false, error: err.detail || 'Failed to load products.' });
+      set({ products: [], loading: false, error: err.detail || 'Failed to load products.' });
     }
   },
 

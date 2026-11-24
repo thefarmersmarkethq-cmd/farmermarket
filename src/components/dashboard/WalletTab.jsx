@@ -203,6 +203,8 @@ const WalletTab = ({ onNavigate }) => {
         </div>
       </div>
 
+      <section className="bg-white rounded-3xl p-6 border border-outline-variant/30"><h3 className="font-display font-bold text-xl">Target Savings</h3><p className="my-3">Plan ahead for food purchases with Cowrywise.</p><Button onClick={() => onNavigate('savings')}>View savings goals</Button></section>
+
       {/* Two Column Grid: Saved Payment Methods & Security */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Saved Methods */}

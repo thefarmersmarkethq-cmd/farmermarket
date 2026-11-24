@@ -39,7 +39,7 @@ const VendorCatalogTab = ({
       <div className="flex justify-between items-center mb-8">
         <div className="text-left">
           <h2 className="font-display font-bold text-2xl text-on-surface tracking-tight">Farm Inventory</h2>
-          <p className="font-body text-sm text-on-surface-variant mt-1 font-medium">Manage listed products and update real-time stock levels.</p>
+          <p className="font-body text-sm text-on-surface-variant mt-1 font-medium">Submit your harvest for super admin review. Products become available to buyers after publication.</p>
         </div>
         <Button 
           variant="primary" 
@@ -84,7 +84,7 @@ const VendorCatalogTab = ({
                 <p className="font-body text-xs font-bold text-on-surface-variant mt-1">
                   {prod.stock}kg available · {formatCurrency(prod.priceValue)}/kg
                 </p>
-                <div className="mt-3">{renderStatusBadge(prod.status)}</div>
+                <div className="mt-3">{renderStatusBadge(prod.status)} <span className="text-sm ml-2">{prod.publicationStatus === 'Approved' ? 'Published' : prod.publicationStatus}</span></div>
               </div>
 
               {/* Action Buttons */}

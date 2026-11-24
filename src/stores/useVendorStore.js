@@ -18,6 +18,7 @@ const mapProduct = (pr) => {
     image: data.image_url || '/product_rice.png',
     img: data.image_url || '/product_rice.png',
     inSeason: true,
+    publicationStatus: data.status || 'Pending Approval',
     status: Number(data.stock) === 0 ? 'Out of Stock' : Number(data.stock) < 50 ? 'Low Stock' : 'Active',
     origin: data.origin || '',
     image_url: data.image_url || '',
@@ -50,7 +51,7 @@ const useVendorStore = create((set, get) => ({
     try {
       const [profileRes, productsRes, ordersRes, walletRes, txRes] = await Promise.allSettled([
         api.vendors.getMyProfile(),
-        api.products.list(),
+        api.products.listMine(),
         api.orders.list(),
         api.wallet.getBalance(),
         api.wallet.getHistory(),
@@ -132,7 +133,7 @@ const useVendorStore = create((set, get) => ({
         };
       }
 
-      set({ ...updates, loading: false });
+      set({ ...updates, loading: false, error: productsRes.status === 'rejected' ? 'Unable to load your submissions.' : null });
     } catch (err) {
       set({ loading: false, error: err.detail || 'Failed to load vendor data.' });
     }
@@ -149,6 +150,7 @@ const useVendorStore = create((set, get) => ({
         origin: product.origin,
         description: product.description,
         image_url: product.image_url || product.image,
+        status: 'Pending Approval',
       });
       set((state) => ({ products: [mapProduct(res), ...state.products] }));
       return { ok: true, name: product.name };

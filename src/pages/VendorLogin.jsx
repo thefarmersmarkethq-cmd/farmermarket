@@ -30,7 +30,7 @@ const VendorLogin = () => {
 
     try {
       await loginAction({ email, password }, 'vendor');
-      navigate('/dashboard/vendor');
+      navigate('/farmer/dashboard');
     } catch (err) {
       setError(err.detail || 'Login failed. Please check your credentials.');
     } finally {
@@ -125,7 +125,7 @@ const VendorLogin = () => {
             </form>
 
             <p className="font-body text-sm text-on-surface-variant font-medium text-center mt-10">
-              Want to sell on Farmers Market? <Link to="/signup" state={{ role: 'farmer' }} className="text-primary font-bold hover:underline">Register as Vendor</Link>
+              Want to sell on Farmers Market? <Link to="/farmer/signup" className="text-primary font-bold hover:underline">Register as Vendor</Link>
             </p>
             <p className="font-body text-sm text-on-surface-variant font-medium text-center mt-2">
               Not a vendor? <Link to="/login" className="text-primary font-bold hover:underline">Customer Login</Link>

@@ -187,6 +187,11 @@ const RiderLogin = () => {
               </button>
             </div>
 
+            <p className="mt-6 text-center text-sm text-on-surface-variant font-medium">
+              New to the rider team?{' '}
+              <Link to="/rider-signup" className="text-primary font-bold underline underline-offset-2">Create a rider account</Link>
+            </p>
+
             {/* Switch to Other Portals */}
             <div className="mt-8 pt-6 border-t border-outline-variant/20 space-y-2 text-center text-xs font-body">
               <p className="text-on-surface-variant">

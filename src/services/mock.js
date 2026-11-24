@@ -1,3 +1,4 @@
+import { savingsDays } from '../utils/savings';
 /**
  * mock.js — Offline demo data layer for Farm Connect
  *
@@ -37,6 +38,10 @@ let vendors = [
   { id: 'VND-003', full_name: 'Lagos Catch', display_name: 'Lagos Catch', email: 'lagos@farmconnect.ng', location: 'Lagos Island, Lagos', products_count: 9, rating: 3.8, status: 'Pending Approval' },
   { id: 'VND-004', full_name: 'Benue Roots', display_name: 'Benue Roots', email: 'benue@farmconnect.ng', location: 'Makurdi, Benue', products_count: 31, rating: 4.9, status: 'Suspended' },
 ];
+
+const savingsGoals = [];
+const savingsWallets = new Map();
+const registeredProfiles = new Map();
 
 let categories = ['Grains', 'Vegetables', 'Protein', 'Tubers', 'Fruits', 'Oil'];
 
@@ -144,6 +149,10 @@ export async function mockRequest(method, path, body = {}) {
   const m = method.toUpperCase();
   const idMatch = (re) => path.match(re);
 
+  const session = getSession();
+  const owner = session.email;
+  const requireRole = (role) => { if (!session.isAuthenticated || session.role !== role) throw { status: 403, detail: 'Access denied.' }; };
+
   // ── Auth ──────────────────────────────────────────────────────────────
   if (m === 'POST' && path === '/auth/login') {
     const role = body.expected_role || body.role || DEMO_ROLE;
@@ -157,6 +166,7 @@ export async function mockRequest(method, path, body = {}) {
         email,
         role,
         full_name: fullName,
+        ...registeredProfiles.get(email),
       },
     };
   }
@@ -173,6 +183,10 @@ export async function mockRequest(method, path, body = {}) {
       full_name: fullName,
     };
   }
+  if (m === 'POST' && path === '/auth/register') {
+    registeredProfiles.set(body.email, { full_name: body.full_name, account_type: body.account_type, business_name: body.business_name, business_phone: body.business_phone });
+    return { success: true };
+  }
   if (m === 'POST' && ['/auth/logout', '/auth/register', '/auth/send-otp', '/auth/verify-otp', '/auth/forgot-password', '/auth/reset-password'].includes(path)) {
     return { success: true, message: 'Success' };
   }
@@ -181,16 +195,22 @@ export async function mockRequest(method, path, body = {}) {
   }
 
   // ── Products ──────────────────────────────────────────────────────────
-  if (m === 'GET' && path === '/products/') return products;
+  if (m === 'GET' && path === '/products/') return products.filter((p) => p.status === 'Approved' && Number(p.stock) > 0);
+  if (m === 'GET' && path === '/admin/products') { requireRole('admin'); return structuredClone(products); }
+  if (m === 'GET' && path === '/vendors/me/products') { requireRole('vendor'); return structuredClone(products.filter((p) => p.vendor_id === 'VND-001')); }
   if (m === 'POST' && path === '/products/') {
-    const np = { id: genId('PRD'), status: 'Approved', vendor_id: 'VND-001', image_url: '/product_rice.png', ...body };
+    requireRole('vendor');
+    const np = { ...body, id: genId('PRD'), status: 'Pending Approval', vendor_id: 'VND-001', image_url: body.image_url || '/product_rice.png' };
     products = [np, ...products];
     return np;
   }
   let pm = idMatch(/^\/products\/([^/]+)\/status$/);
   if (m === 'PATCH' && pm) {
     const p = findById(products, pm[1]);
-    if (p) p.status = body.status;
+    requireRole('admin');
+    if (!p) throw { status: 404, detail: 'Product not found.' };
+    if (body.status === 'Approved' && p.stock <= 0) throw { status: 422, detail: 'Set available stock before publishing.' };
+    p.status = body.status;
     return p || {};
   }
   pm = idMatch(/^\/products\/([^/]+)\/image$/);
@@ -203,12 +223,40 @@ export async function mockRequest(method, path, body = {}) {
   if (m === 'GET' && pm) return findById(products, pm[1]) || products[0];
   if (m === 'PATCH' && pm) {
     const p = findById(products, pm[1]);
-    if (p) Object.assign(p, body);
+    if (session.role !== 'admin' && (session.role !== 'vendor' || p?.vendor_id !== 'VND-001')) throw { status: 403, detail: 'Access denied.' };
+    if (p) Object.assign(p, body, session.role === 'vendor' ? { status: 'Pending Approval' } : {});
     return p || {};
   }
   if (m === 'DELETE' && pm) {
     products = products.filter((p) => p.id !== pm[1]);
     return {};
+  }
+
+  // Demo-only savings; in-memory data, never a production money ledger.
+  if (path.startsWith('/savings')) {
+    requireRole('customer');
+    if (m === 'GET' && path === '/savings/status') return { enabled: true, account_ready: true, mode: 'sandbox' };
+    if (m === 'GET' && path === '/savings/') return structuredClone(savingsGoals.filter((g) => g.owner === owner));
+    if (m === 'POST' && path === '/savings/') {
+      savingsDays(body.target_date);
+      if (!body.name?.trim() || !Number.isSafeInteger(body.target_amount_kobo) || body.target_amount_kobo <= 0) throw { status: 422, detail: 'Invalid savings goal.' };
+      const goal = { id: genId('SVG'), owner, name: body.name.trim(), target_amount_kobo: body.target_amount_kobo, balance_kobo: 0, maturity_date: body.target_date, interest_enabled: body.interest_enabled, status: 'active' };
+      savingsGoals.push(goal);
+      return structuredClone(goal);
+    }
+    const match = path.match(/^\/savings\/([^/]+)\/fund$/);
+    if (m === 'POST' && match) {
+      const goal = savingsGoals.find((g) => g.id === match[1] && g.owner === owner);
+      if (!goal) throw { status: 404, detail: 'Goal not found.' };
+      const amount = body.amount_kobo;
+      if (!Number.isSafeInteger(amount) || amount <= 0) throw { status: 422, detail: 'Invalid amount.' };
+      const balance = savingsWallets.get(owner) ?? 2500000;
+      if (amount > balance) throw { status: 422, detail: 'Insufficient Cowrywise sandbox wallet balance.' };
+      goal.balance_kobo += amount;
+      savingsWallets.set(owner, balance - amount);
+      return { status: 'success', reference: genId('SAVETX') };
+    }
+    throw { status: 404, detail: 'Savings endpoint not found.' };
   }
 
   // ── Orders ────────────────────────────────────────────────────────────

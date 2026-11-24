@@ -1,3 +1,4 @@
+import { usePageMeta } from '../hooks/usePageMeta';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -17,7 +18,7 @@ import useAuthStore from '../stores/useAuthStore';
 import useVendorStore from '../stores/useVendorStore';
 
 
-const VENDOR_DASHBOARD_BASE = '/dashboard/vendor';
+const VENDOR_DASHBOARD_BASE = '/farmer/dashboard';
 const TABS = [
   { id: 'home', label: 'Dashboard', slug: '', icon: Icons.Chart },
   { id: 'catalog', label: 'Catalog', slug: 'catalog', icon: Icons.Package },
@@ -42,6 +43,7 @@ const getPathForTab = (tabId) => {
 const formatCurrency = (amount) => `₦${amount.toLocaleString()}`;
 
 const VendorDashboard = () => {
+  usePageMeta({ title: 'Farmer Portal', noindex: true });
   const location = useLocation();
   const navigate = useNavigate();
   const showToast = useUIStore((s) => s.showToast);
@@ -99,14 +101,14 @@ const VendorDashboard = () => {
     if (nextPath) navigate(nextPath);
   };
 
-  const handleLogout = async () => { await logoutAction(); navigate('/vendor-login'); };
+  const handleLogout = async () => { await logoutAction(); navigate('/farmer/login'); };
 
   const handleProductSubmit = async (product) => {
     const result = product.id
       ? await updateProduct(product)
       : await addProduct(product);
     if (result.ok) {
-      showToast(`${result.name} ${product.id ? 'updated' : 'listed'} successfully!`, 'success');
+      showToast(`${result.name} submitted for super admin review.`, 'success');
     } else {
       showToast(result.error, 'error');
     }

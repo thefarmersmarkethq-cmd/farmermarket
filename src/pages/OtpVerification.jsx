@@ -35,6 +35,8 @@ const OtpVerification = () => {
   const email = location.state?.email || '';
   const role = location.state?.role || 'buyer';
   const registrationMessage = location.state?.message || '';
+  const isRider = ['rider', 'driver', 'courier'].includes(role);
+  const signupRoute = isRider ? '/rider-signup' : role === 'logist' ? '/logist-signup' : ['vendor', 'farmer'].includes(role) ? '/farmer/signup' : '/signup';
 
   const requestOtp = async (isResend = false) => {
     if (!email) return;
@@ -47,10 +49,8 @@ const OtpVerification = () => {
         showToast('New verification code sent to your email.', 'success');
       }
     } catch (err) {
-      if (isResend) {
-        const detail = err.detail || err.response?.data?.detail || err.message || 'Failed to resend code.';
-        setError(detail);
-      }
+      const detail = err.detail || err.response?.data?.detail || err.message || 'Unable to send a verification code. Please try Resend Code.';
+      setError(typeof detail === 'string' ? detail : 'Unable to send a verification code. Please try again.');
     }
   };
 
@@ -132,8 +132,10 @@ const OtpVerification = () => {
       const isLogist = role === 'logist';
       const isVendor = role === 'vendor' || role === 'farmer';
       
-      const targetRoute = isLogist ? '/logist-login' : isVendor ? '/vendor-login' : '/login';
-      const successMessage = isLogist
+      const targetRoute = isRider ? '/rider-login' : isLogist ? '/logist-login' : isVendor ? '/farmer/login' : '/login';
+      const successMessage = isRider
+        ? 'Rider email verified! Sign in to your rider portal to continue.'
+        : isLogist
         ? 'Dispatch account verified! You can now log in.'
         : isVendor
         ? 'Email verified! Your vendor account is pending admin approval. You can now log in.'
@@ -253,7 +255,7 @@ const OtpVerification = () => {
           </p>
           <div className="mt-4">
             <Link
-              to="/signup"
+              to={signupRoute}
               className="font-body text-xs text-on-surface-variant hover:text-on-surface font-semibold underline"
             >
               Wrong email? Return to sign up
