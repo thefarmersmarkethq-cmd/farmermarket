@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run --no-file-parallelism",
-    "test:watch": "vitest --no-file-parallelism"
+    "test:watch": "vitest --no-file-parallelism",
+    "api:audit": "node scripts/audit-api.mjs",
+    "api:check": "node scripts/check-backend.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.38.0",

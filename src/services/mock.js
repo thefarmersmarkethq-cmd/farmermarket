@@ -43,6 +43,7 @@ const savingsGoals = [];
 const savingsWallets = new Map();
 const shoppingWallets = new Map();
 const walletPayments = new Map();
+const orderRequests = new Map();
 const registeredProfiles = new Map();
 
 let categories = ['Grains', 'Vegetables', 'Protein', 'Tubers', 'Fruits', 'Oil'];
@@ -90,10 +91,10 @@ function buildOrder(o) {
     { name: 'Fresh Tomatoes', quantity: 1, unit: 'kg' },
   ];
   const orderItems = items.map((it) => ({
-    product_id: o.product_id || 'PRD-001',
+    product_id: it.product_id || o.product_id || 'PRD-001',
     products: { name: it.name },
     quantity: it.quantity,
-    unit_price_kobo: o.unit_price_kobo || 625000,
+    unit_price_kobo: it.unit_price || o.unit_price_kobo || 625000,
   }));
   const totalKobo = o.total_kobo || orderItems.reduce((s, it) => s + it.unit_price_kobo * it.quantity, 0);
   const customerName = o.customer_name || 'Amara Okafor';
@@ -107,7 +108,7 @@ function buildOrder(o) {
     total_kobo: totalKobo,
     delivery_address: destination,
     payment_status: o.payment_status || 'Paid',
-    customer: { full_name: customerName, email: 'amara@mail.com' },
+    customer: { full_name: customerName, email: o.customer_email || 'amara@mail.com' },
     customer_name: customerName,
     amount: Math.round(totalKobo / 100),
     pickup_hub: pickupHub,
@@ -146,7 +147,7 @@ function findById(list, id) {
  * Resolve a mock response for a given method + path.
  * @returns {Promise<any>}
  */
-export async function mockRequest(method, path, body = {}) {
+export async function mockRequest(method, path, body = {}, options = {}) {
   await simDelay();
   const m = method.toUpperCase();
   const idMatch = (re) => path.match(re);
@@ -262,10 +263,17 @@ export async function mockRequest(method, path, body = {}) {
   }
 
   // ── Orders ────────────────────────────────────────────────────────────
-  if (m === 'GET' && path === '/orders/') return orders;
+  if (m === 'GET' && path === '/orders/') return session.role === 'customer' ? orders.filter((order) => order.customer.email === owner) : orders;
   if (m === 'POST' && path === '/orders/') {
     if (!session.isAuthenticated) throw { status: 401, detail: 'Please sign in.' };
     if (!Array.isArray(body.items) || !body.items.length) throw { status: 422, detail: 'Your cart is empty.' };
+    const requestKey = owner + ':' + options.idempotencyKey;
+    if (options.idempotencyKey && orderRequests.has(requestKey)) {
+      const prior = orderRequests.get(requestKey);
+      if (prior.signature !== JSON.stringify(body)) throw { status: 409, detail: 'This checkout reference has already been used.' };
+      return prior.result;
+    }
+    if (!body.delivery_address || body.delivery_address.trim().length < 10) throw { status: 422, detail: 'Enter a full delivery address.' };
     const delivery = body.delivery_type === 'express' ? 150000 : 85000;
     const total = body.items.reduce((sum, item) => {
       const product = products.find((p) => p.id === item.product_id && p.status === 'Approved');
@@ -274,11 +282,27 @@ export async function mockRequest(method, path, body = {}) {
     }, delivery);
     const balance = shoppingWallets.get(owner) ?? 2500000;
     if (total > balance) throw { status: 422, detail: 'Insufficient wallet balance.' };
-    const o = buildOrder({ ...body, id: genId('ORD'), status: 'Processing', customer_name: 'Demo Customer', total_kobo: total });
+    const orderItems = body.items.map((item) => { const product = products.find((p) => p.id === item.product_id); return { ...item, name: product.name, unit_price: product.price }; });
+    const o = buildOrder({ ...body, items: orderItems, id: genId('ORD'), status: 'Processing', customer_name: 'Demo Customer', customer_email: owner, total_kobo: total });
     shoppingWallets.set(owner, balance - total);
+    for (const item of body.items) products.find((p) => p.id === item.product_id).stock -= item.quantity;
     transactions.unshift({ id: genId('TRX'), user_email: owner, type: 'Purchase', amount_kobo: total, reference: o.id, status: 'Success', created_at: new Date().toISOString() });
     orders = [o, ...orders];
-    return { order_id: o.id };
+    const result = { order_id: o.id, total_kobo: total, status: o.status };
+    if (options.idempotencyKey) orderRequests.set(requestKey, { signature: JSON.stringify(body), result });
+    return result;
+  }
+  const cancelMatch = path.match(/^\/orders\/([^/]+)\/(cancel|status)$/);
+  if (cancelMatch && ((m === 'POST' && cancelMatch[2] === 'cancel') || (m === 'PATCH' && body.status === 'Cancelled'))) {
+    const order = orders.find((o) => o.id === cancelMatch[1] && o.customer.email === owner);
+    if (!order) throw { status: 404, detail: 'Order not found.' };
+    if (order.status === 'Cancelled') return { status: 'Cancelled' };
+    if (!['Pending', 'Processing'].includes(order.status)) throw { status: 409, detail: 'This order can no longer be cancelled.' };
+    order.status = 'Cancelled';
+    shoppingWallets.set(owner, (shoppingWallets.get(owner) ?? 2500000) + order.total_kobo);
+    for (const item of order.order_items) { const product = products.find((p) => p.id === item.product_id); if (product) product.stock += item.quantity; }
+    transactions.unshift({ id: genId('TRX'), user_email: owner, type: 'Refund', amount_kobo: order.total_kobo, reference: order.id, status: 'Success', created_at: new Date().toISOString() });
+    return { status: 'Cancelled' };
   }
   let om = idMatch(/^\/orders\/([^/]+)\/status$/);
   if (m === 'PATCH' && om) {

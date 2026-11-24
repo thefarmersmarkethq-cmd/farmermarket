@@ -99,7 +99,8 @@ const useWalletStore = create((set, get) => ({
       if (getSession().email !== owner) return;
       if (!Number.isSafeInteger(result?.balance_kobo) || result.balance_kobo < 0) throw new Error('Unable to refresh wallet balance.');
       set({ walletBalance: result.balance_kobo / 100, walletLoaded: true });
-    } catch (err) { set({ walletError: errorText(err) }); }
+      return true;
+    } catch (err) { set({ walletError: errorText(err) }); return false; }
   },
 
   setEarningsSummary: (earningsSummary) => set({ earningsSummary }),

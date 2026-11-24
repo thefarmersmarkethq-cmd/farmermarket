@@ -1,0 +1,777 @@
+{
+  "backend": "https://fmlbackend.onrender.com",
+  "backendVersion": "2.1.0",
+  "checkedAt": "2026-11-24T22:25:39.939Z",
+  "scope": "Static route, method and request-contract checks. No authenticated actions or mutations were sent.",
+  "total": 85,
+  "matched": 85,
+  "failures": [],
+  "callSiteWarnings": [],
+  "endpoints": [
+    {
+      "method": "auth.register",
+      "httpMethod": "POST",
+      "path": "/auth/register",
+      "backendRoute": "/auth/register",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "auth.login",
+      "httpMethod": "POST",
+      "path": "/auth/login",
+      "backendRoute": "/auth/login",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "auth.me",
+      "httpMethod": "GET",
+      "path": "/auth/me",
+      "backendRoute": "/auth/me",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "auth.logout",
+      "httpMethod": "POST",
+      "path": "/auth/logout",
+      "backendRoute": "/auth/logout",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "auth.sendOtp",
+      "httpMethod": "POST",
+      "path": "/auth/send-otp",
+      "backendRoute": "/auth/send-otp",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "auth.verifyOtp",
+      "httpMethod": "POST",
+      "path": "/auth/verify-otp",
+      "backendRoute": "/auth/verify-otp",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "auth.forgotPassword",
+      "httpMethod": "POST",
+      "path": "/auth/forgot-password",
+      "backendRoute": "/auth/forgot-password",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "auth.resetPassword",
+      "httpMethod": "POST",
+      "path": "/auth/reset-password",
+      "backendRoute": "/auth/reset-password",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "auth.updateProfile",
+      "httpMethod": "PATCH",
+      "path": "/auth/profile",
+      "backendRoute": "/auth/profile",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "auth.refreshToken",
+      "httpMethod": "POST",
+      "path": "/auth/refresh",
+      "backendRoute": "/auth/refresh",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "auth.googleLogin",
+      "httpMethod": "POST",
+      "path": "/auth/google",
+      "backendRoute": "/auth/google",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "products.list",
+      "httpMethod": "GET",
+      "path": "/products/",
+      "backendRoute": "/products/",
+      "requiresAuth": false,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "products.listSubmissions",
+      "httpMethod": "GET",
+      "path": "/admin/products",
+      "backendRoute": "/admin/products",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "products.listMine",
+      "httpMethod": "GET",
+      "path": "/vendors/me/products",
+      "backendRoute": "/vendors/me/products",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "products.get",
+      "httpMethod": "GET",
+      "path": "/products/audit-id",
+      "backendRoute": "/products/{product_id}",
+      "requiresAuth": false,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "products.create",
+      "httpMethod": "POST",
+      "path": "/products/",
+      "backendRoute": "/products/",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "products.update",
+      "httpMethod": "PATCH",
+      "path": "/products/audit-id",
+      "backendRoute": "/products/{product_id}",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "products.delete",
+      "httpMethod": "DELETE",
+      "path": "/products/audit-id",
+      "backendRoute": "/products/{product_id}",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "products.updateImage",
+      "httpMethod": "PATCH",
+      "path": "/products/audit-id/image",
+      "backendRoute": "/products/{product_id}/image",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "products.updateStatus",
+      "httpMethod": "PATCH",
+      "path": "/products/audit-id/status",
+      "backendRoute": "/products/{product_id}/status",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "products.getBatch",
+      "httpMethod": "POST",
+      "path": "/products/batch",
+      "backendRoute": "/products/batch",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "products.validateCart",
+      "httpMethod": "POST",
+      "path": "/products/validate-cart",
+      "backendRoute": "/products/validate-cart",
+      "requiresAuth": false,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "savings.status",
+      "httpMethod": "GET",
+      "path": "/savings/status",
+      "backendRoute": "/savings/status",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "savings.list",
+      "httpMethod": "GET",
+      "path": "/savings/",
+      "backendRoute": "/savings/",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "savings.create",
+      "httpMethod": "POST",
+      "path": "/savings/",
+      "backendRoute": "/savings/",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "savings.fund",
+      "httpMethod": "POST",
+      "path": "/savings/audit-id/fund",
+      "backendRoute": "/savings/{goal_id}/fund",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "orders.list",
+      "httpMethod": "GET",
+      "path": "/orders/",
+      "backendRoute": "/orders/",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "orders.get",
+      "httpMethod": "GET",
+      "path": "/orders/audit-id",
+      "backendRoute": "/orders/{order_id}",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "orders.place",
+      "httpMethod": "POST",
+      "path": "/orders/",
+      "backendRoute": "/orders/",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "orders.updateStatus",
+      "httpMethod": "PATCH",
+      "path": "/orders/audit-id/status",
+      "backendRoute": "/orders/{order_id}/status",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "orders.cancel",
+      "httpMethod": "PATCH",
+      "path": "/orders/audit-id/status",
+      "backendRoute": "/orders/{order_id}/status",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "orders.detectLocation",
+      "httpMethod": "GET",
+      "path": "/orders/detect-location",
+      "backendRoute": "/orders/detect-location",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "orders.updateLocation",
+      "httpMethod": "PATCH",
+      "path": "/orders/audit-id/location",
+      "backendRoute": "/orders/{order_id}/location",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "orders.assignDriver",
+      "httpMethod": "PATCH",
+      "path": "/orders/audit-id/assign-driver",
+      "backendRoute": "/orders/{order_id}/assign-driver",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "orders.getTracking",
+      "httpMethod": "GET",
+      "path": "/orders/audit-id/tracking",
+      "backendRoute": "/orders/{order_id}/tracking",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "orders.getTrackingHistory",
+      "httpMethod": "GET",
+      "path": "/orders/audit-id/tracking/history",
+      "backendRoute": "/orders/{order_id}/tracking/history",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "vendors.list",
+      "httpMethod": "GET",
+      "path": "/vendors/",
+      "backendRoute": "/vendors/",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "vendors.get",
+      "httpMethod": "GET",
+      "path": "/vendors/audit-id",
+      "backendRoute": "/vendors/{vendor_id}",
+      "requiresAuth": false,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "vendors.getMyProfile",
+      "httpMethod": "GET",
+      "path": "/vendors/me/profile",
+      "backendRoute": "/vendors/me/profile",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "vendors.getMyEarnings",
+      "httpMethod": "GET",
+      "path": "/vendors/me/earnings",
+      "backendRoute": "/vendors/me/earnings",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "vendors.updateMyProfile",
+      "httpMethod": "PATCH",
+      "path": "/vendors/me/profile",
+      "backendRoute": "/vendors/me/profile",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "vendors.update",
+      "httpMethod": "PATCH",
+      "path": "/vendors/audit-id",
+      "backendRoute": "/vendors/{vendor_id}",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "vendors.updateStatus",
+      "httpMethod": "PATCH",
+      "path": "/vendors/audit-id/status",
+      "backendRoute": "/vendors/{vendor_id}/status",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "admin.getConfig",
+      "httpMethod": "GET",
+      "path": "/admin/config",
+      "backendRoute": "/admin/config",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "admin.saveConfig",
+      "httpMethod": "PATCH",
+      "path": "/admin/config",
+      "backendRoute": "/admin/config",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "admin.listCategories",
+      "httpMethod": "GET",
+      "path": "/admin/categories",
+      "backendRoute": "/admin/categories",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "admin.addCategory",
+      "httpMethod": "POST",
+      "path": "/admin/categories",
+      "backendRoute": "/admin/categories",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "admin.removeCategory",
+      "httpMethod": "DELETE",
+      "path": "/admin/categories",
+      "backendRoute": "/admin/categories",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "wallet.getBalance",
+      "httpMethod": "GET",
+      "path": "/wallet/balance",
+      "backendRoute": "/wallet/balance",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "wallet.topup",
+      "httpMethod": "POST",
+      "path": "/wallet/topup",
+      "backendRoute": "/wallet/topup",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "wallet.getHistory",
+      "httpMethod": "GET",
+      "path": "/wallet/history",
+      "backendRoute": "/wallet/history",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "wallet.requestPayout",
+      "httpMethod": "POST",
+      "path": "/wallet/payout",
+      "backendRoute": "/wallet/payout",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "wallet.initPaystack",
+      "httpMethod": "POST",
+      "path": "/wallet/paystack/init",
+      "backendRoute": "/wallet/paystack/init",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "wallet.verifyPaystack",
+      "httpMethod": "POST",
+      "path": "/wallet/paystack/verify",
+      "backendRoute": "/wallet/paystack/verify",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "analytics.getKPI",
+      "httpMethod": "GET",
+      "path": "/analytics/",
+      "backendRoute": "/analytics/",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "analytics.getRevenue",
+      "httpMethod": "GET",
+      "path": "/analytics/revenue",
+      "backendRoute": "/analytics/revenue",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "analytics.getVendorPerformance",
+      "httpMethod": "GET",
+      "path": "/analytics/vendors",
+      "backendRoute": "/analytics/vendors",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "uploads.productImage",
+      "httpMethod": "POST",
+      "path": "/uploads/image",
+      "backendRoute": "/uploads/image",
+      "requiresAuth": true,
+      "requestMediaType": "multipart/form-data",
+      "errors": []
+    },
+    {
+      "method": "uploads.deleteImage",
+      "httpMethod": "DELETE",
+      "path": "/uploads/image",
+      "backendRoute": "/uploads/image",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "logistics.getActiveDeliveries",
+      "httpMethod": "GET",
+      "path": "/orders/",
+      "backendRoute": "/orders/",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "logistics.getHubs",
+      "httpMethod": "GET",
+      "path": "/logistics/hubs",
+      "backendRoute": "/logistics/hubs",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "logistics.addHub",
+      "httpMethod": "POST",
+      "path": "/logistics/hubs",
+      "backendRoute": "/logistics/hubs",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "logistics.removeHub",
+      "httpMethod": "DELETE",
+      "path": "/logistics/hubs",
+      "backendRoute": "/logistics/hubs",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "logistics.getRiders",
+      "httpMethod": "GET",
+      "path": "/logistics/riders",
+      "backendRoute": "/logistics/riders",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "logistics.addRider",
+      "httpMethod": "POST",
+      "path": "/logistics/riders",
+      "backendRoute": "/logistics/riders",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "logistics.updateRider",
+      "httpMethod": "PATCH",
+      "path": "/logistics/riders/audit-id",
+      "backendRoute": "/logistics/riders/{rider_id}",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "logistics.removeRider",
+      "httpMethod": "DELETE",
+      "path": "/logistics/riders/audit-id",
+      "backendRoute": "/logistics/riders/{rider_id}",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "logistics.assignRider",
+      "httpMethod": "POST",
+      "path": "/logistics/riders/audit-id/assign",
+      "backendRoute": "/logistics/riders/{rider_id}/assign",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "logistics.verifyRiderKYC",
+      "httpMethod": "PATCH",
+      "path": "/logistics/riders/audit-id/verify",
+      "backendRoute": "/logistics/riders/{rider_id}/verify",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "logistics.getRiderKYC",
+      "httpMethod": "GET",
+      "path": "/logistics/rider/kyc",
+      "backendRoute": "/logistics/rider/kyc",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "logistics.submitKYC",
+      "httpMethod": "POST",
+      "path": "/logistics/rider/kyc",
+      "backendRoute": "/logistics/rider/kyc",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "logistics.setDuty",
+      "httpMethod": "PATCH",
+      "path": "/logistics/rider/duty",
+      "backendRoute": "/logistics/rider/duty",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "logistics.getPool",
+      "httpMethod": "GET",
+      "path": "/logistics/pool",
+      "backendRoute": "/logistics/pool",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "logistics.acceptOrder",
+      "httpMethod": "POST",
+      "path": "/logistics/orders/audit-id/accept",
+      "backendRoute": "/logistics/orders/{order_id}/accept",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "logistics.submitPod",
+      "httpMethod": "POST",
+      "path": "/logistics/orders/audit-id/pod",
+      "backendRoute": "/logistics/orders/{order_id}/pod",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "notifications.list",
+      "httpMethod": "GET",
+      "path": "/notifications/",
+      "backendRoute": "/notifications/",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "notifications.markRead",
+      "httpMethod": "PATCH",
+      "path": "/notifications/audit-id/read",
+      "backendRoute": "/notifications/{notification_id}/read",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "notifications.markAllRead",
+      "httpMethod": "PATCH",
+      "path": "/notifications/read-all",
+      "backendRoute": "/notifications/read-all",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "notifications.dismiss",
+      "httpMethod": "DELETE",
+      "path": "/notifications/audit-id",
+      "backendRoute": "/notifications/{notification_id}",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "disputes.create",
+      "httpMethod": "POST",
+      "path": "/disputes/",
+      "backendRoute": "/disputes/",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "disputes.list",
+      "httpMethod": "GET",
+      "path": "/disputes/",
+      "backendRoute": "/disputes/",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "disputes.get",
+      "httpMethod": "GET",
+      "path": "/disputes/audit-id",
+      "backendRoute": "/disputes/{dispute_id}",
+      "requiresAuth": true,
+      "requestMediaType": null,
+      "errors": []
+    },
+    {
+      "method": "disputes.addNote",
+      "httpMethod": "POST",
+      "path": "/disputes/audit-id/notes",
+      "backendRoute": "/disputes/{dispute_id}/notes",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    },
+    {
+      "method": "disputes.addEvidence",
+      "httpMethod": "POST",
+      "path": "/disputes/audit-id/evidence",
+      "backendRoute": "/disputes/{dispute_id}/evidence",
+      "requiresAuth": true,
+      "requestMediaType": "multipart/form-data",
+      "errors": []
+    },
+    {
+      "method": "disputes.resolve",
+      "httpMethod": "PATCH",
+      "path": "/disputes/audit-id/resolve",
+      "backendRoute": "/disputes/{dispute_id}/resolve",
+      "requiresAuth": true,
+      "requestMediaType": "application/json",
+      "errors": []
+    }
+  ]
+}

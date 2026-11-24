@@ -136,7 +136,7 @@ const VendorDashboard = () => {
 
   const handleRequestPayout = async () => {
     const result = await requestPayout();
-    showToast(result.ok ? 'Payout transferred to your bank account.' : result.error, result.ok ? 'success' : 'error');
+    showToast(result.ok ? 'Payout request submitted. Check the updated transaction status.' : result.error, result.ok ? 'success' : 'error');
   };
 
   const handleSaveSettings = async (settings) => {

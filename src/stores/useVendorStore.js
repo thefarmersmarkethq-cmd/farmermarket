@@ -32,6 +32,8 @@ const useVendorStore = create((set, get) => ({
   vendorProfile: null,
   earningsSummary: { totalRevenue: 0, paidEarnings: 0, pendingPayout: 0 },
   payoutHistory: [],
+  payoutBusy: false,
+  payoutRequest: null,
 
   // ── Settings ───────────────────────────────────────────────────────────
   vendorSettings: {
@@ -106,14 +108,14 @@ const useVendorStore = create((set, get) => ({
 
       if (walletRes.status === 'fulfilled' && walletRes.value) {
         const bal = Math.round((walletRes.value.balance_kobo || 0) / 100);
-        updates.earningsSummary = { ...get().earningsSummary, totalRevenue: bal };
+        updates.earningsSummary = { ...get().earningsSummary, totalRevenue: bal, availableBalance: bal };
       }
 
       if (txRes.status === 'fulfilled' && Array.isArray(txRes.value)) {
         const payoutTxs = txRes.value.filter((t) => t.type === 'Payout');
         const payouts = payoutTxs.map((t) => ({
           id: t.id || `PAY-${t.reference || generateId()}`,
-          amount: t.amount_kobo || 0,
+          amount: (t.amount_kobo || 0) / 100,
           bankName: 'Wallet',
           date: t.created_at ? new Date(t.created_at).toLocaleDateString() : 'Recent',
           status: t.status || 'Success',
@@ -150,7 +152,6 @@ const useVendorStore = create((set, get) => ({
         origin: product.origin,
         description: product.description,
         image_url: product.image_url || product.image,
-        status: 'Pending Approval',
       });
       set((state) => ({ products: [mapProduct(res), ...state.products] }));
       return { ok: true, name: product.name };
@@ -228,35 +229,21 @@ const useVendorStore = create((set, get) => ({
 
   // ── Payout ─────────────────────────────────────────────────────────────
   requestPayout: async () => {
-    const { earningsSummary, vendorSettings } = get();
-    if (earningsSummary.pendingPayout === 0) return { ok: false, error: 'No pending earnings to withdraw.' };
+    if (get().payoutBusy) return { ok: false, error: 'A payout request is already being submitted.' };
+    const amountKobo = Math.round((get().earningsSummary.availableBalance || 0) * 100);
+    if (amountKobo <= 0) return { ok: false, error: 'No available wallet balance to withdraw.' };
+    const prior = get().payoutRequest;
+    const reference = prior?.amountKobo === amountKobo ? prior.reference : crypto.randomUUID();
+    set({ payoutBusy: true, payoutRequest: { amountKobo, reference } });
     try {
-      const amount = earningsSummary.pendingPayout;
-      await api.wallet.requestPayout({ amount_kobo: amount * 100 });
-      set((state) => ({
-        earningsSummary: {
-          ...state.earningsSummary,
-          pendingPayout: 0,
-          paidEarnings: state.earningsSummary.paidEarnings + amount,
-        },
-        payoutHistory: [
-          {
-            id: `PAY-${generateId()}`,
-            amount,
-            bankName: vendorSettings.bankDetails.bankName || 'Wallet',
-            date: 'Just now',
-            status: 'Success',
-          },
-          ...state.payoutHistory,
-        ],
-      }));
+      await api.wallet.requestPayout({ amount_kobo: amountKobo, reference });
+      set({ payoutRequest: null });
+      await get().fetchAll();
       return { ok: true };
-    } catch (err) {
-      return { ok: false, error: err.detail || 'Payout request failed. Please try again.' };
-    }
+    } catch (err) { return { ok: false, error: err.detail || 'Payout request failed. Please try again.' }; }
+    finally { set({ payoutBusy: false }); }
   },
 
-  // ── Settings ───────────────────────────────────────────────────────────
   saveSettings: async (settings) => {
     try {
       await api.vendors.updateMyProfile({

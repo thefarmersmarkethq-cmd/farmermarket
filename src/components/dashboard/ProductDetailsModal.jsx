@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Tag from '../ui/Tag';
 import useProductStore from '../../stores/useProductStore';
 import useCartStore from '../../stores/useCartStore';
-import useWalletStore from '../../stores/useWalletStore';
 import useUIStore from '../../stores/useUIStore';
 import { formatCurrency } from '../../utils/format';
 
@@ -16,13 +15,10 @@ const ProductDetailsModal = () => {
 
   const addToCartFromModal = useCartStore((s) => s.addToCartFromModal);
   const buyNow = useCartStore((s) => s.buyNow);
-  const walletBalance = useWalletStore((s) => s.walletBalance);
-  const refreshBalance = useWalletStore((s) => s.refreshBalance);
-  const addTransaction = useWalletStore((s) => s.addTransaction);
   const showToast = useUIStore((s) => s.showToast);
 
-  const [buyingLoading, setBuyingLoading] = useState(false);
-  const [cartLoading, setCartLoading] = useState(false);
+  const buyingLoading = false;
+  const cartLoading = false;
 
   const product = selectedProduct;
   const quantity = modalQuantity;
@@ -31,41 +27,13 @@ const ProductDetailsModal = () => {
 
   if (!isOpen || !product) return null;
 
-  const handleBuyNow = async () => {
-    const totalKobo = ((product.priceValue || 0) * 100 * quantity) + (850 * 100);
-    const totalNaira = Math.round(totalKobo / 100);
-
-    if (walletBalance < totalNaira) {
-      showToast('Insufficient wallet balance to Buy Now. Please top up.', 'error');
-      return;
-    }
-
-    setBuyingLoading(true);
-    try {
-      const result = await buyNow(product, quantity);
-      await refreshBalance();
-      addTransaction({
-        id: `WTX-${Date.now()}`,
-        type: 'Payment',
-        amount: -totalNaira,
-        date: 'Just now',
-        status: 'Success',
-      });
-      showToast(`Purchase complete! Order placed for ${product.name}.`, 'success');
-      onClose();
-    } catch (err) {
-      showToast(err.detail || 'Failed to place order.', 'error');
-    } finally {
-      setBuyingLoading(false);
-    }
+  const handleBuyNow = () => {
+    try { buyNow(product, quantity); onClose(); }
+    catch (err) { showToast(err.detail || err.message || 'Unable to start checkout.', 'error'); }
   };
-
   const handleAddToCart = () => {
-    setCartLoading(true);
-    addToCartFromModal(product, quantity);
-    showToast(`${quantity}kg ${product.name} added to your cart.`, 'success');
-    onClose();
-    setTimeout(() => setCartLoading(false), 300);
+    try { addToCartFromModal(product, quantity); onClose(); }
+    catch (err) { showToast(err.detail || err.message || 'Unable to add this item.', 'error'); }
   };
 
   return (

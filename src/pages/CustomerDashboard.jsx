@@ -15,6 +15,7 @@ import useOrderStore from '../stores/useOrderStore';
 import useWalletStore from '../stores/useWalletStore';
 import useUIStore from '../stores/useUIStore';
 import useAuthStore from '../stores/useAuthStore';
+import useCartStore from '../stores/useCartStore';
 import { Icons } from '../components/ui/Icons';
 
 const CUSTOMER_DASHBOARD_BASE = '/dashboard/customer';
@@ -65,6 +66,7 @@ const CustomerDashboard = () => {
 
   // Fetch customer data on mount
   useEffect(() => {
+    useCartStore.getState().restoreCheckout();
     setLoading(true);
     Promise.all([
       fetchProducts(),

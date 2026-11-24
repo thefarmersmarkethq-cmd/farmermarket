@@ -159,7 +159,9 @@ const RiderDashboard = () => {
     try {
       await api.logistics.setDuty(next);
     } catch (e) {
-      console.warn('Duty status sync error:', e);
+      setIsOnline(!next);
+      showToast(e.detail || 'Unable to update your duty status.', 'error');
+      return;
     }
     showToast(
       next ? 'You are now ONLINE and available for orders' : 'You are now OFFLINE',
@@ -173,25 +175,28 @@ const RiderDashboard = () => {
       await api.logistics.acceptOrder(orderId);
       showToast(`Order ${orderId} accepted successfully!`, 'success');
     } catch (err) {
-      console.warn('Accept order API error, using local fallback:', err);
-      showToast(`Order ${orderId} accepted. Assigned to your active list.`, 'success');
+      showToast(err.detail || 'Unable to accept this order.', 'error');
+      return;
     }
     setLocalAssigned((prev) => [...prev, orderId]);
-    assignRider(user?.id || 'current-rider', orderId);
     loadPool();
     fetchLogisticsData();
     setActiveTab('active');
   };
 
-  const handleConfirmPickup = (order) => {
-    showToast(`Package confirmed picked up from hub for ${order.id || order.orderId}.`, 'info');
+  const handleConfirmPickup = async (order) => {
+    try {
+      await api.orders.updateStatus(order.id || order.orderId, 'In Transit', 'Picked up by assigned rider');
+      await fetchLogisticsData();
+      showToast('Pickup confirmed.', 'success');
+    } catch (err) { showToast(err.detail || 'Unable to confirm pickup.', 'error'); }
   };
 
   const handleOpenPod = (order) => {
     setPodModalOrder(order);
     setPodRecipientName(order.customerName || order.customer?.full_name || '');
     setPodNotes('');
-    setPodPhotoUrl('https://images.unsplash.com/photo-1544717305-2782549b5136');
+    setPodPhotoUrl('');
   };
 
   const handleSubmitPod = async (e) => {
@@ -201,11 +206,11 @@ const RiderDashboard = () => {
     setPodSubmitting(true);
     try {
       await api.logistics.submitPod(orderId, {
-        image_url: podPhotoUrl || 'https://images.unsplash.com/photo-1544717305-2782549b5136',
-        recipient_name: podRecipientName || 'Customer',
+        image_url: podPhotoUrl,
+        recipient_name: podRecipientName,
         notes: podNotes,
       });
-      showToast(`Proof of delivery recorded for ${orderId}. Payout credited!`, 'success');
+      showToast(`Proof of delivery recorded for ${orderId}.`, 'success');
       markDelivered(orderId);
       setLocalAssigned((prev) => prev.filter((id) => id !== orderId));
       setPodModalOrder(null);

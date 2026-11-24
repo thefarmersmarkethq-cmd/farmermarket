@@ -72,7 +72,7 @@ const useProductStore = create((set, get) => ({
           name: p.name,
           category: p.category,
           price: p.price ? `₦${(p.price / 100).toLocaleString()}` : '',
-          priceValue: p.price ? Math.round(p.price / 100) : 0,
+            priceValue: p.price ? p.price / 100 : 0,
           priceKobo: p.price || 0,
           location: p.origin || '',
           inSeason: true,
@@ -123,7 +123,7 @@ const useProductStore = create((set, get) => ({
     set((state) => ({
       productQuantities: {
         ...state.productQuantities,
-        [productId]: Math.max(1, (state.productQuantities[productId] ?? 1) + delta),
+        [productId]: Math.min(state.products.find((product) => product.id === productId)?.stock || Infinity, Math.max(1, (state.productQuantities[productId] ?? 1) + delta)),
       },
     }));
   },
@@ -131,7 +131,7 @@ const useProductStore = create((set, get) => ({
   // ── Modal Actions ──────────────────────────────────────────────────────
   setSelectedProduct: (product) => set({ selectedProduct: product }),
   setModalQuantity: (qty) => set({ modalQuantity: qty }),
-  adjustModalQuantity: (delta) => set((state) => ({ modalQuantity: Math.max(1, state.modalQuantity + delta) })),
+  adjustModalQuantity: (delta) => set((state) => ({ modalQuantity: Math.min(state.selectedProduct?.stock || Infinity, Math.max(1, state.modalQuantity + delta)) })),
 
   openProductDetails: (product) => {
     const { productQuantities } = get();

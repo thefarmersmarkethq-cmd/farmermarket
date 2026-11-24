@@ -1,360 +1,103 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Button from '../ui/Button';
 import useCartStore from '../../stores/useCartStore';
 import useWalletStore from '../../stores/useWalletStore';
-import useUIStore from '../../stores/useUIStore';
 import useOrderStore from '../../stores/useOrderStore';
-import api from '../../services/api';
+import useAuthStore from '../../stores/useAuthStore';
+import { formatCurrency } from '../../utils/format';
+import './checkout.css';
 
-const formatCurrency = (amount) => `₦${amount.toLocaleString()}`;
-
-const CartDrawer = () => {
+export default function CartDrawer() {
   const navigate = useNavigate();
-  const isCartOpen = useCartStore((s) => s.isCartOpen);
-  const setIsCartOpen = useCartStore((s) => s.setIsCartOpen);
-  const cartItems = useCartStore((s) => s.cartItems);
-  const getCartSubtotal = useCartStore((s) => s.getCartSubtotal);
-  const updateCartQuantity = useCartStore((s) => s.updateCartQuantity);
-  const removeCartItem = useCartStore((s) => s.removeCartItem);
-  const checkout = useCartStore((s) => s.checkout);
-
-  const walletBalance = useWalletStore((s) => s.walletBalance);
-  const refreshBalance = useWalletStore((s) => s.refreshBalance);
-  const addTransaction = useWalletStore((s) => s.addTransaction);
-  const showToast = useUIStore((s) => s.showToast);
-
-  const items = cartItems;
-  const subtotal = getCartSubtotal();
-
-  const onClose = () => setIsCartOpen(false);
-  const onDecreaseQuantity = (productId) => updateCartQuantity(productId, -1);
-  const onIncreaseQuantity = (productId) => updateCartQuantity(productId, 1);
-
-  const [step, setStep] = useState('cart');
-  const [deliveryType, setDeliveryType] = useState('standard');
-  const [deliveryAddress, setDeliveryAddress] = useState('14 Admiralty Way, Lekki Phase 1, Lagos State');
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('wallet');
+  const cart = useCartStore();
+  const wallet = useWalletStore();
+  const user = useAuthStore((state) => state.user);
+  const dialog = useRef(null);
+  const submitting = useRef(false);
+  const [error, setError] = useState('');
+  const [checkingBalance, setCheckingBalance] = useState(false);
+  const items = cart.getCheckoutItems();
+  const subtotal = cart.getCheckoutSubtotal();
+  const deliveryFee = cart.deliveryType === 'express' ? 1500 : 850;
+  const total = Math.round((subtotal + deliveryFee) * 100) / 100;
+  const confirmed = cart.checkoutStep === 'confirmation' && cart.confirmedOrder;
+  const address = cart.deliveryAddress;
+  const hasBalance = wallet.walletLoaded && wallet.walletBalance >= total;
 
   useEffect(() => {
-    if (!isCartOpen) {
-      const timer = setTimeout(() => {
-        setStep('cart');
-        setDeliveryType('standard');
-        setPaymentMethod('wallet');
-      }, 300);
-      return () => clearTimeout(timer);
-    } else {
-      // Auto-detect approximate city from IP
-      api.orders.detectLocation()
-        .then((loc) => {
-          if (loc?.detected && loc?.city) {
-            setDeliveryAddress((prev) => {
-              if (!prev || prev.includes('Admiralty Way')) {
-                return `${loc.city}, ${loc.regionName || 'Lagos'}, Nigeria`;
-              }
-              return prev;
-            });
-          }
-        })
-        .catch(() => {});
+    if (cart.isCartOpen) {
+      dialog.current?.showModal();
+      if (!cart.deliveryAddress && (user?.delivery_address || user?.address)) cart.updateCheckout({ deliveryAddress: user.delivery_address || user.address });
+      setError('');
+      wallet.fetchWalletData();
     }
-  }, [isCartOpen]);
+  }, [cart.isCartOpen]);
+  if (!cart.isCartOpen) return null;
 
-  const deliveryFee = deliveryType === 'standard' ? 850 : 1500;
-  const grandTotal = subtotal + deliveryFee;
-
-  const handleCheckoutClick = async () => {
-    if (step === 'cart') {
-      setStep('payment');
-    } else {
-      // Confirm & Pay
-      if (!deliveryAddress.trim()) {
-        showToast('Please enter a delivery address.', 'error');
-        return;
-      }
-
-      setCheckoutLoading(true);
-      try {
-        if (paymentMethod === 'wallet') {
-          if ((walletBalance ?? 0) < grandTotal) {
-            showToast('Insufficient wallet balance. Please add money to your wallet.', 'error');
-            setCheckoutLoading(false);
-            return;
-          }
-        } else {
-          setIsCartOpen(false);
-          navigate('/dashboard/customer/wallet?amount=' + Math.max(100, grandTotal - (walletBalance || 0)).toFixed(2));
-          showToast('Add money in Wallet, then return to your cart to complete your order.', 'info');
-          return;
-        }
-
-        const newOrder = await checkout(deliveryFee, deliveryAddress, deliveryType);
-
-        // Refresh wallet balance
-        await refreshBalance();
-
-        // Add transaction
-        addTransaction({
-          id: `WTX-${Date.now()}`,
-          type: paymentMethod === 'wallet' ? 'Payment' : 'Direct Payment',
-          amount: -grandTotal,
-          date: 'Just now',
-          status: 'Success',
-        });
-
-        // Add order to order store
-        const orderStore = useOrderStore.getState();
-        orderStore.setOrders([newOrder, ...orderStore.orders]);
-
-        showToast('Order placed successfully!', 'success');
-
-        // Close drawer and navigate to Orders page
-        setIsCartOpen(false);
-        navigate('/dashboard/customer/orders');
-        setStep('cart');
-        setPaymentMethod('wallet');
-      } catch (err) {
-        showToast(err.detail || 'Failed to place order.', 'error');
-      } finally {
-        setCheckoutLoading(false);
-      }
-    }
+  const close = () => { if (!cart.checkoutLoading && !checkingBalance) cart.setIsCartOpen(false); };
+  const changeQuantity = (id, delta) => {
+    try { cart.updateCartQuantity(id, delta); setError(''); }
+    catch (err) { setError(err.detail || err.message); }
+  };
+  const fundWallet = () => {
+    cart.updateCheckout({ deliveryAddress: address, checkoutStep: 'payment', isCartOpen: false });
+    navigate('/dashboard/customer/wallet?checkout=resume&amount=' + Math.max(100, total - wallet.walletBalance).toFixed(2));
+  };
+  const submit = async (event) => {
+    event.preventDefault(); setError('');
+    if (cart.checkoutStep === 'cart') { cart.updateCheckout({ checkoutStep: 'payment' }); return; }
+    if (address.trim().length < 10) { setError('Enter your full delivery address, including street and city.'); return; }
+    if (cart.checkoutLoading || submitting.current) return;
+    submitting.current = true;
+    setCheckingBalance(true);
+    try {
+      // Recheck server balance before submitting; an old displayed balance cannot authorize a purchase.
+      const refreshed = await wallet.refreshBalance();
+      const current = useWalletStore.getState();
+      if (!refreshed || !current.walletLoaded) throw new Error('Unable to confirm your wallet balance. Refresh and try again.');
+      if (current.walletBalance < total) throw new Error('Your wallet needs more money. Add money to continue checkout.');
+      const order = await cart.checkout(deliveryFee, address, cart.deliveryType);
+      const orderStore = useOrderStore.getState();
+      orderStore.setOrderFilter('All Orders');
+      orderStore.setOrders([order, ...orderStore.orders.filter((old) => old.id !== order.id)]);
+      await wallet.fetchWalletData();
+    } catch (err) { setError(err.detail || err.message || 'Unable to place your order. Please try again.'); }
+    finally { submitting.current = false; setCheckingBalance(false); }
+  };
+  const viewOrder = (track) => {
+    const order = cart.confirmedOrder;
+    if (track) useOrderStore.getState().setSelectedOrderForTracking(order);
+    else useOrderStore.getState().setSelectedOrderForTracking(null);
+    cart.setIsCartOpen(false);
+    navigate('/dashboard/customer/orders');
   };
 
-  return (
-    <>
-      {isCartOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[55] transition-opacity duration-300"
-          onClick={onClose}
-          aria-hidden="true"
-        />
-      )}
-
-      <div
-        className={`fixed inset-x-0 bottom-0 sm:inset-y-0 sm:left-auto sm:right-0 w-full sm:max-w-md max-h-[92vh] sm:max-h-none sm:h-screen bg-surface-container-lowest z-[60] shadow-[0_-12px_40px_rgba(0,0,0,0.4)] sm:shadow-level-2 rounded-t-[28px] sm:rounded-none transform transition-transform duration-300 ease-out flex flex-col ${
-          isCartOpen ? 'translate-y-0 sm:translate-x-0' : 'translate-y-full sm:translate-x-full'
-        }`}
-      >
-        {/* Mobile Drag Handle */}
-        <div className="w-12 h-1 bg-white/40 rounded-full mx-auto my-2.5 sm:hidden shrink-0" />
-
-        <div className="flex justify-between items-center px-5 py-3.5 sm:px-6 sm:py-5 border-b border-white/10 bg-primary shrink-0 sm:rounded-none">
-          <div className="flex items-center gap-3">
-            {step === 'payment' && (
-              <button
-                type="button"
-                onClick={() => setStep('cart')}
-                className="text-white/70 hover:text-white transition-colors p-1.5 -ml-1 cursor-pointer active-press rounded-full hover:bg-white/10"
-              >
-                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
-              </button>
-            )}
-            <h2 className="font-display font-bold text-lg text-white tracking-tight">
-              {step === 'cart' ? 'My Cart' : 'Checkout'}
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-white/70 hover:text-white transition-colors p-2 -mr-2 rounded-full active-press outline-none min-h-[40px] min-w-[40px] flex justify-center items-center cursor-pointer hover:bg-white/10"
-            aria-label="Close cart"
-          >
-            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-6 py-4 flex flex-col gap-4 bg-background">
-          {step === 'cart' ? (
-            items.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center text-center py-10">
-                <div className="w-16 h-16 rounded-full bg-surface-container flex items-center justify-center">
-                  <svg className="w-8 h-8 text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="9" cy="21" r="1"></circle>
-                    <circle cx="20" cy="21" r="1"></circle>
-                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-                  </svg>
-                </div>
-                <p className="font-display font-bold text-lg text-on-surface mt-5 tracking-tight">Your cart is empty</p>
-                <p className="font-body text-sm text-on-surface-variant mt-2 max-w-[240px] font-medium">Add produce from the browse page and it will appear here instantly.</p>
-                <Button variant="primary" size="sm" className="mt-6" onClick={() => { setIsCartOpen(false); navigate('/dashboard/customer/browse'); }}>Browse Products</Button>
-              </div>
-            ) : (
-              items.map((item) => (
-                <div key={item.id} className="flex items-center gap-3 animate-in fade-in slide-in-from-right-2 duration-200">
-                  <div className="w-14 h-14 rounded-lg bg-surface-container flex-shrink-0 flex items-center justify-center overflow-hidden border border-outline-variant">
-                    <img src={item.image} alt={item.name} className="w-full h-full object-cover" loading="lazy" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-body font-bold text-sm text-on-surface truncate text-left">{item.name}</p>
-                    <p className="font-body text-xs text-on-surface-variant mt-0.5 font-semibold text-left">{formatCurrency(item.priceValue)} / kg</p>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <div className="flex items-center gap-1.5 bg-surface-container border border-outline-variant rounded-xl px-1.5 py-1">
-                      <button onClick={() => onDecreaseQuantity(item.id)} className="text-on-surface-variant hover:text-primary font-bold text-sm w-7 h-7 flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-secondary-container leading-none cursor-pointer" aria-label={`Decrease quantity of ${item.name}`}>−</button>
-                      <span className="font-body text-xs font-bold text-on-surface min-w-[1.5rem] text-center leading-none transition-all duration-300">{item.quantity}</span>
-                      <button onClick={() => onIncreaseQuantity(item.id)} className="text-secondary-container hover:text-primary font-bold text-sm w-7 h-7 flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-secondary-container leading-none cursor-pointer" aria-label={`Increase quantity of ${item.name}`}>+</button>
-                    </div>
-                    <button onClick={() => {
-                      removeCartItem(item.id);
-                      showToast(`${item.name} removed from your cart.`, 'warning');
-                    }} aria-label={`Remove ${item.name}`} className="text-on-surface-variant hover:text-error text-xs font-body font-bold transition-colors mt-0.5 flex items-center gap-1 focus-visible:ring-2 rounded-sm outline-none px-1 cursor-pointer">
-                      <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              ))
-            )
-          ) : (
-            <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4 duration-300">
-              <section className="text-left">
-                <h3 className="font-body font-bold text-xs text-on-surface-variant uppercase tracking-widest mb-3">Delivery Address</h3>
-                  <div className="bg-surface-container-low rounded-xl p-4 border border-outline-variant/30 flex items-start gap-3">
-                    <svg className="w-5 h-5 text-primary shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                    <div className="flex-1">
-                      <p className="font-body font-bold text-sm text-on-surface mb-1">Delivery Address</p>
-                      <textarea
-                        value={deliveryAddress}
-                        onChange={(e) => setDeliveryAddress(e.target.value)}
-                        rows={2}
-                        className="w-full text-xs text-on-surface-variant bg-transparent border border-outline-variant/30 rounded-lg p-2 resize-none focus:outline-none focus:ring-2 focus:ring-secondary-container font-body"
-                        placeholder="Enter your delivery address"
-                      />
-                    </div>
-                  </div>
-              </section>
-
-              <section className="text-left">
-                <h3 className="font-body font-bold text-xs text-on-surface-variant uppercase tracking-widest mb-3">Delivery Options</h3>
-                <div className="flex flex-col gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('standard')}
-                    className={`p-3 rounded-xl border flex items-center justify-between transition-colors cursor-pointer w-full ${
-                      deliveryType === 'standard'
-                        ? 'border-primary bg-primary/5 text-primary'
-                        : 'border-outline-variant/50 bg-white hover:border-primary text-on-surface'
-                    }`}
-                  >
-                    <div className="text-left">
-                      <p className="font-body font-bold text-sm">Standard Delivery</p>
-                      <p className="font-body text-xs text-on-surface-variant mt-0.5 font-medium">1 - 2 business days</p>
-                    </div>
-                    <span className="font-display font-bold text-sm">₦850</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('express')}
-                    className={`p-3 rounded-xl border flex items-center justify-between transition-colors cursor-pointer w-full ${
-                      deliveryType === 'express'
-                        ? 'border-primary bg-primary/5 text-primary'
-                        : 'border-outline-variant/50 bg-white hover:border-primary text-on-surface'
-                    }`}
-                  >
-                    <div className="text-left">
-                      <p className="font-body font-bold text-sm">Express Delivery</p>
-                      <p className="font-body text-xs text-on-surface-variant mt-0.5 font-medium">Same-day shipping</p>
-                    </div>
-                    <span className="font-display font-bold text-sm">₦1,500</span>
-                  </button>
-                </div>
-              </section>
-
-              <section className="text-left">
-                <h3 className="font-body font-bold text-xs text-on-surface-variant uppercase tracking-widest mb-3">Payment Method</h3>
-                <div className="flex flex-col gap-2">
-                   {/* Wallet Option */}
-                   <button
-                     type="button"
-                     onClick={() => setPaymentMethod('wallet')}
-                     className={`p-4 rounded-xl border flex items-center justify-between transition-colors cursor-pointer w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-secondary-container ${
-                       paymentMethod === 'wallet'
-                         ? 'border-primary bg-primary/5 text-primary shadow-sm'
-                         : 'border-outline-variant/50 bg-white hover:border-primary text-on-surface'
-                     }`}
-                   >
-                     <div className="flex items-center gap-3">
-                       <div className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 ${paymentMethod === 'wallet' ? 'bg-primary text-white' : 'bg-surface-container text-on-surface-variant'}`}>
-                         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-                       </div>
-                       <div>
-                         <p className="font-body font-bold text-sm">Market Wallet</p>
-                         <p className="font-body text-xs text-on-surface-variant mt-0.5 font-medium">Balance: ₦{(walletBalance ?? 0).toLocaleString()}</p>
-                       </div>
-                     </div>
-                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${paymentMethod === 'wallet' ? 'border-primary' : 'border-outline-variant'}`}>
-                       {paymentMethod === 'wallet' && <div className="w-2.5 h-2.5 rounded-full bg-primary" />}
-                     </div>
-                   </button>
-
-                   {/* Direct Card / Bank Transfer Option */}
-                   <button
-                     type="button"
-                     onClick={() => setPaymentMethod('card_transfer')}
-                     className={`p-4 rounded-xl border flex items-center justify-between transition-colors cursor-pointer w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-secondary-container ${
-                       paymentMethod === 'card_transfer'
-                         ? 'border-primary bg-primary/5 text-primary shadow-sm'
-                         : 'border-outline-variant/50 bg-white hover:border-primary text-on-surface'
-                     }`}
-                   >
-                     <div className="flex items-center gap-3">
-                       <div className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 ${paymentMethod === 'card_transfer' ? 'bg-primary text-white' : 'bg-surface-container text-on-surface-variant'}`}>
-                         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="10" width="18" height="12" rx="2"></rect><path d="M7 10V5a5 5 0 0 1 10 0v5"></path></svg>
-                       </div>
-                       <div>
-                         <p className="font-body font-bold text-sm">Add money by card / transfer</p>
-                         <p className="font-body text-xs text-on-surface-variant mt-0.5 font-medium">Fund your wallet through Paystack</p>
-                       </div>
-                     </div>
-                     <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${paymentMethod === 'card_transfer' ? 'border-primary' : 'border-outline-variant'}`}>
-                       {paymentMethod === 'card_transfer' && <div className="w-2.5 h-2.5 rounded-full bg-primary" />}
-                     </div>
-                   </button>
-                </div>
-
-                {paymentMethod === 'card_transfer' && <p className="mt-3 text-xs text-on-surface-variant">Continue to Wallet to add money through Paystack, then return to your cart. Your order is placed only after you confirm payment with your wallet balance.</p>}
-              </section>
-
-              <section className="bg-surface-container-low rounded-xl p-4 border border-outline-variant/30 text-left">
-                 <div className="flex justify-between items-center mb-2">
-                    <span className="font-body text-xs text-on-surface-variant font-medium">Order Subtotal</span>
-                    <span className="font-body text-xs text-on-surface font-bold">{formatCurrency(subtotal)}</span>
-                 </div>
-                 <div className="flex justify-between items-center mb-2">
-                    <span className="font-body text-xs text-on-surface-variant font-medium">Delivery Fee</span>
-                    <span className="font-body text-xs text-on-surface font-bold">{formatCurrency(deliveryFee)}</span>
-                 </div>
-                 <div className="flex justify-between items-center mt-3 pt-3 border-t border-outline-variant/30">
-                    <span className="font-body text-sm text-on-surface font-bold">Total to Pay</span>
-                    <span className="font-display text-lg text-primary font-bold">{formatCurrency(grandTotal)}</span>
-                 </div>
-              </section>
-            </div>
-          )}
-        </div>
-
-        <div className="px-5 py-4 sm:px-6 sm:py-5 border-t border-outline-variant/30 shrink-0 bg-surface-container-lowest pb-[max(18px,env(safe-area-inset-bottom))]">
-          <div className="flex justify-between items-center font-body font-bold text-on-surface mb-3 sm:mb-4">
-            <span className="text-sm">{step === 'cart' ? 'Subtotal' : 'Grand Total'}</span>
-            <span className="font-display font-bold text-xl text-primary tracking-tight">
-              {formatCurrency(step === 'cart' ? subtotal : grandTotal)}
-            </span>
-          </div>
-          <Button variant="primary" size="lg" className="w-full active-press font-bold shadow-md" onClick={handleCheckoutClick} disabled={items.length === 0 || checkoutLoading}>
-            {checkoutLoading ? 'Processing...' : step === 'cart' ? `Checkout · ${formatCurrency(subtotal)}` : paymentMethod === 'card_transfer' ? 'Continue to Wallet' : `Confirm & Pay · ${formatCurrency(grandTotal)}`}
-          </Button>
-          <p className="font-body text-[11px] text-on-surface-variant font-medium text-center mt-2.5">
-            {step === 'cart' ? 'Delivery calculated at next step' : 'Secure payment via Market Wallet'}
-          </p>
-        </div>
+  return <dialog ref={dialog} aria-labelledby="checkout-title" onCancel={(event) => { event.preventDefault(); close(); }} className="checkout-drawer">
+    <header className="checkout-header"><div><span className="checkout-eyebrow">FARMERS MARKET</span><h2 id="checkout-title">{confirmed ? 'Order confirmed' : cart.checkoutStep === 'cart' ? 'Your cart' : 'Review & checkout'}</h2></div><button type="button" onClick={close} disabled={cart.checkoutLoading || checkingBalance} aria-label="Close checkout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+    {!confirmed && <ol className="checkout-steps" aria-label="Checkout progress"><li className={cart.checkoutStep === 'cart' ? 'is-current' : 'is-done'}>1 <span>Cart</span></li><li className={cart.checkoutStep === 'payment' ? 'is-current' : ''}>2 <span>Delivery & payment</span></li><li>3 <span>Confirmation</span></li></ol>}
+    {confirmed ? <div className="checkout-confirmation">
+      <span className="checkout-success-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 12 4 4L19 6"/></svg></span>
+      <p className="checkout-eyebrow">THANK YOU FOR SHOPPING LOCAL</p><h3>Your order is in.</h3><p>We’ve received your order. Follow its progress from My Orders.</p>
+      <dl><div><dt>Order reference</dt><dd>{cart.confirmedOrder.id}</dd></div><div><dt>Total</dt><dd>{formatCurrency(cart.confirmedOrder.total)}</dd></div><div><dt>Status</dt><dd>{cart.confirmedOrder.status}</dd></div><div><dt>Deliver to</dt><dd>{cart.confirmedOrder.address}</dd></div></dl>
+      <button className="checkout-primary" onClick={() => viewOrder(true)}>Track order</button><button className="checkout-secondary" onClick={() => viewOrder(false)}>View My Orders</button><button className="checkout-text-button" onClick={() => { close(); navigate('/dashboard/customer/browse'); }}>Continue shopping</button>
+    </div> : <form className="checkout-form" onSubmit={submit}>
+      <div className="checkout-body">
+      {!items.length ? <div className="checkout-empty"><h3>Your cart is ready for something fresh.</h3><p>Choose a product from the marketplace to get started.</p><button type="button" className="checkout-primary" onClick={() => { close(); navigate('/dashboard/customer/browse'); }}>Browse products</button></div> : <>
+        {cart.buyNowItems && <div className="checkout-buy-note"><span>Buying this product</span><button type="button" onClick={() => cart.updateCheckout({ buyNowItems: null, checkoutStep: 'cart' })}>Back to my cart</button></div>}
+        <section aria-label="Order items"><div className="checkout-section-heading"><h3>{cart.checkoutStep === 'cart' ? 'Your fresh picks' : 'Order summary'}</h3><span>{items.length} {items.length === 1 ? 'product' : 'products'}</span></div>
+          {items.map((item) => <div key={item.id} className="checkout-item"><img src={item.image} alt={item.name}/><div className="checkout-item-details"><strong>{item.name}</strong><span>{formatCurrency((item.priceKobo ?? Math.round(item.priceValue * 100)) / 100)} per unit</span><div className="checkout-quantity"><button type="button" disabled={cart.checkoutLoading || checkingBalance} onClick={() => changeQuantity(item.id, -1)} aria-label={'Decrease quantity of ' + item.name}>−</button><span>{item.quantity}</span><button type="button" disabled={cart.checkoutLoading || checkingBalance || item.quantity >= item.stock} onClick={() => changeQuantity(item.id, 1)} aria-label={'Increase quantity of ' + item.name}>+</button></div></div><div className="checkout-item-total"><strong>{formatCurrency(((item.priceKobo ?? Math.round(item.priceValue * 100)) * item.quantity) / 100)}</strong><button type="button" disabled={cart.checkoutLoading || checkingBalance} onClick={() => cart.removeCartItem(item.id)}>Remove<span className="sr-only"> {item.name}</span></button></div></div>)}
+        </section>
+        {cart.checkoutStep === 'payment' && <>
+          <section className="checkout-delivery"><h3>Where should we deliver?</h3><label htmlFor="checkout-address">Full delivery address</label><textarea id="checkout-address" required minLength={10} maxLength={500} rows={3} placeholder="House number, street, area and city" value={address} disabled={cart.checkoutLoading || checkingBalance} onChange={(event) => cart.updateCheckout({ deliveryAddress: event.target.value })}/><p>Include a nearby landmark so your rider can find you.</p>
+            <fieldset disabled={cart.checkoutLoading || checkingBalance}><legend>Delivery option</legend>{[['standard', 'Standard delivery', 850], ['express', 'Express delivery', 1500]].map(([value, label, fee]) => <label className={'checkout-delivery-option ' + (cart.deliveryType === value ? 'is-selected' : '')} key={value}><input type="radio" name="delivery" checked={cart.deliveryType === value} onChange={() => cart.updateCheckout({ deliveryType: value })}/><span>{label}</span><strong>{formatCurrency(fee)}</strong></label>)}</fieldset>
+          </section>
+          <section className="checkout-payment"><h3>Pay with Market Wallet</h3><div><span>Available balance</span><strong>{wallet.walletLoaded ? formatCurrency(wallet.walletBalance) : wallet.walletLoading ? 'Loading…' : 'Unavailable'}</strong></div>{wallet.walletError && <p role="alert">Unable to refresh wallet. Try again before paying.</p>}{!hasBalance && wallet.walletLoaded && <p>You need {formatCurrency(Math.max(0, total - wallet.walletBalance))} more to complete this order.</p>}<button type="button" className="checkout-text-button" onClick={fundWallet} disabled={cart.checkoutLoading || checkingBalance}>{hasBalance ? 'Add money by card or transfer' : 'Add money to continue'}<span aria-hidden="true"> →</span></button><p className="checkout-payment-help">Your order is placed only when you press Confirm & pay.</p></section>
+        </>}
+        <dl className="checkout-totals"><div><dt>Subtotal</dt><dd>{formatCurrency(subtotal)}</dd></div><div><dt>{cart.checkoutStep === 'cart' ? 'Standard delivery' : 'Delivery'}</dt><dd>{formatCurrency(deliveryFee)}</dd></div><div><dt>Total</dt><dd>{formatCurrency(total)}</dd></div></dl>
+      </>}
+      {(error || cart.checkoutError) && <p className="checkout-error" role="alert">{error || cart.checkoutError}</p>}
       </div>
-    </>
-  );
-};
-
-export default CartDrawer;
+      {!!items.length && <footer className="checkout-footer">{cart.checkoutStep === 'payment' && <button type="button" className="checkout-text-button" disabled={cart.checkoutLoading || checkingBalance} onClick={() => cart.updateCheckout({ checkoutStep: 'cart' })}>← Back to review</button>}<button className="checkout-primary" type="submit" disabled={cart.checkoutLoading || checkingBalance || (cart.checkoutStep === 'payment' && (!wallet.walletLoaded || wallet.walletLoading || !hasBalance))}>{cart.checkoutLoading || checkingBalance ? 'Confirming your order…' : cart.checkoutStep === 'cart' ? 'Continue to delivery' : 'Confirm & pay ' + formatCurrency(total)}</button><p>{cart.checkoutStep === 'cart' ? 'Review your delivery address before paying.' : 'Payment is taken from your wallet when the order is accepted.'}</p></footer>}
+    </form>}
+  </dialog>;
+}

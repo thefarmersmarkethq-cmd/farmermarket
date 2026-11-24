@@ -7,6 +7,8 @@ import useUIStore from '../../stores/useUIStore';
 import { formatCurrency } from '../../utils/format';
 import { toKobo } from '../../utils/savings';
 import { checkoutUrl } from '../../utils/wallet';
+import { readPendingPayment } from '../../utils/wallet';
+import useCartStore from '../../stores/useCartStore';
 import './wallet.css';
 
 const surface = 'bg-white rounded-2xl border border-outline-variant/30 p-5 sm:p-7';
@@ -73,11 +75,14 @@ export default function WalletTab() {
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState('');
   const [balanceHidden, setBalanceHidden] = useState(false);
+  const checkoutItems = useCartStore((state) => state.buyNowItems ?? state.cartItems);
+  const checkoutStep = useCartStore((state) => state.checkoutStep);
+  const canResumeCheckout = checkoutStep === 'payment' && checkoutItems.length > 0;
   const callbackChecked = useRef(false);
   useEffect(() => { restorePendingPayment(); }, [restorePendingPayment]);
   useEffect(() => {
     const amount = new URLSearchParams(location.search).get('amount');
-    if (amount && !pendingPayment) {
+    if (amount && !readPendingPayment()) {
       try {
         if (toKobo(amount) >= 10000) { setInitialAmount(amount); setShowTopUp(true); }
       } catch { /* Invalid amounts never initiate a payment. */ }
@@ -131,6 +136,7 @@ export default function WalletTab() {
     </div>
     {walletError && <p role="alert" className="rounded-xl bg-error/10 p-4 text-sm text-error">{walletError} Your last available data is shown.</p>}
     {notice && <p role="status" className="rounded-xl bg-primary/10 p-4 text-sm text-primary">{notice}</p>}
+    {canResumeCheckout && <section className="rounded-2xl border border-primary/20 bg-white p-5 flex flex-wrap items-center justify-between gap-4"><div><h3 className="font-display font-bold">Your checkout is saved</h3><p className="mt-1 text-sm text-on-surface-variant">After adding money, review your delivery details and confirm your order.</p></div><Button onClick={() => useCartStore.getState().setIsCartOpen(true)} disabled={walletBusy}>Continue checkout</Button></section>}
     <div className="wallet-overview">
     <section aria-label="Wallet balance" className="wallet-balance">
       <div className="wallet-card-topline"><span className="wallet-account-label"><WalletIcon name="wallet"/>Shopping wallet</span><span className="wallet-currency">NGN</span></div>

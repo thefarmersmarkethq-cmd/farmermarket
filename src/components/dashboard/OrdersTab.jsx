@@ -11,6 +11,7 @@ import useTrackingStore from '../../stores/useTrackingStore';
 import LiveMap from '../tracking/LiveMap';
 import { formatCurrency } from '../../utils/format';
 import ReportDisputeModal from './ReportDisputeModal';
+const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
 
 const OrdersTab = ({ onNavigate }) => {
   const selectedOrderForTracking = useOrderStore((s) => s.selectedOrderForTracking);
@@ -87,7 +88,7 @@ const OrdersTab = ({ onNavigate }) => {
   useEffect(() => {
     if (selectedOrderForTracking) {
       trackOrder(selectedOrderForTracking);
-      startSimulation();
+      if (DEMO_MODE) startSimulation();
     } else {
       stopSimulation();
     }
@@ -110,7 +111,7 @@ const OrdersTab = ({ onNavigate }) => {
           <div className="flex justify-between items-start mb-8">
             <div>
               <p className="font-display font-bold text-lg text-on-surface">Tracking {selectedOrderForTracking.id}</p>
-              <p className="font-body text-sm font-light text-on-surface-variant mt-1">Est. Delivery: Tomorrow, Nov 20</p>
+              <p className="font-body text-sm font-light text-on-surface-variant mt-1">Delivery updates will appear as your order progresses.</p>
             </div>
             <Badge variant="green">{selectedOrderForTracking.status}</Badge>
           </div>
@@ -121,7 +122,7 @@ const OrdersTab = ({ onNavigate }) => {
 
             {[
               { label: 'Confirmed', state: 'completed' },
-              { label: 'Packed', state: 'completed' },
+              { label: 'Packed', state: ['Packed', 'Ready for Pickup', 'In Transit', 'Delivered'].includes(selectedOrderForTracking.status) ? 'completed' : 'pending' },
               { label: 'In Transit', state: selectedOrderForTracking.status === 'In Transit' ? 'current' : selectedOrderForTracking.status === 'Delivered' ? 'completed' : 'pending' },
               { label: 'Delivered', state: selectedOrderForTracking.status === 'Delivered' ? 'current' : 'pending' },
             ].map((step) => (
@@ -157,14 +158,14 @@ const OrdersTab = ({ onNavigate }) => {
             </svg>
             <div>
               <p className="font-body font-medium text-sm text-on-surface">Your order is {selectedOrderForTracking.status.toLowerCase()} — distribution hub</p>
-              <p className="font-body text-xs font-light text-on-surface-variant mt-1">Status update: Just now</p>
+              <p className="font-body text-xs font-light text-on-surface-variant mt-1">{selectedOrderForTracking.address}</p>
             </div>
           </div>
         </div>
 
-        <div className="w-full h-64 md:h-80 rounded-3xl overflow-hidden border border-outline-variant/30 shadow-level-1">
+        {DEMO_MODE ? <><p className="mb-2 text-xs text-on-surface-variant">Demo route preview · illustrative location</p><div className="w-full h-64 md:h-80 rounded-3xl overflow-hidden border border-outline-variant/30 shadow-level-1">
           <LiveMap single deliveries={trackedDeliveries} className="h-full" />
-        </div>
+        </div></> : <p className="rounded-xl border border-outline-variant/40 bg-white p-5 text-sm text-on-surface-variant">Your order status updates here. Live courier location is not available yet.</p>}
       </div>
     );
   }

@@ -16,6 +16,7 @@ const AddAddressModal = ({ onClose, onSave }) => {
   const [city, setCity] = useState('');
   const [state_, setState_] = useState('Lagos State');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const nigerianStates = [
     'Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River',
@@ -31,12 +32,10 @@ const AddAddressModal = ({ onClose, onSave }) => {
     try {
       await api.auth.updateProfile({
         delivery_address: `${line1}, ${city}, ${state_}, Nigeria`,
-        address_label: label,
       });
       onSave({ label, address: `${line1}, ${city}, ${state_}, Nigeria` });
-    } catch {
-      // Profile update may not support address — save locally
-      onSave({ label, address: `${line1}, ${city}, ${state_}, Nigeria` });
+    } catch (err) {
+      setError(err.detail || err.message || 'Unable to save delivery address.');
     } finally {
       setSaving(false);
     }
@@ -48,6 +47,7 @@ const AddAddressModal = ({ onClose, onSave }) => {
       <div className="relative bg-white w-full max-w-sm rounded-3xl p-7 shadow-level-3 border border-outline-variant/30 z-10 animate-in slide-in-from-bottom-4 duration-300">
         <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-1">New Delivery Address</h3>
         <p className="font-body text-sm text-on-surface-variant font-medium mb-6">This address will be used for future orders.</p>
+        {error && <p role="alert" className="mb-3 text-sm text-error">{error}</p>}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label className="font-body font-bold text-xs text-on-surface-variant uppercase tracking-wider px-1">Label</label>
@@ -119,6 +119,7 @@ const AccountTab = () => {
     setProfileSaving(true);
     try {
       await api.auth.updateProfile({ full_name: fullName, display_name: displayName, bio, phone });
+      useAuthStore.setState((state) => ({ user: { ...state.user, full_name: fullName, display_name: displayName, bio, phone } }));
       showToast('Profile updated successfully!', 'success');
     } catch (err) {
       showToast(err.detail || 'Failed to update profile. Please try again.', 'error');
@@ -128,59 +129,28 @@ const AccountTab = () => {
   };
 
   // ── Delivery addresses ──────────────────────────────────────────────────
-  const [addresses, setAddresses] = useState([
-    { id: 'default', label: 'Home · Primary', address: '14 Admiralty Way, Lekki Phase 1, Lagos State, Nigeria' },
-  ]);
+  const [addresses, setAddresses] = useState(user?.delivery_address ? [{ id: 'default', label: 'Delivery', address: user.delivery_address }] : []);
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [editingAddress, setEditingAddress] = useState(null);
 
   const handleAddressSaved = ({ label, address }) => {
     const newAddr = { id: `addr-${Date.now()}`, label: `${label} · New`, address };
-    setAddresses(prev => [...prev, newAddr]);
+    setAddresses([newAddr]);
+    useAuthStore.setState((state) => ({ user: { ...state.user, delivery_address: address } }));
     setShowAddressModal(false);
     showToast('Address saved successfully!', 'success');
   };
 
-  const handleDeleteAddress = (id) => {
-    setAddresses(prev => prev.filter(a => a.id !== id));
-    showToast('Address removed.', 'warning');
+  const handleDeleteAddress = async (id) => {
+    try {
+      await api.auth.updateProfile({ delivery_address: '' });
+      setAddresses((previous) => previous.filter((address) => address.id !== id));
+      useAuthStore.setState((state) => ({ user: { ...state.user, delivery_address: '' } }));
+      showToast('Delivery address removed.', 'success');
+    } catch (err) { showToast(err.detail || 'Unable to remove delivery address.', 'error'); }
   };
 
   // ── Password change ─────────────────────────────────────────────────────
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordSaving, setPasswordSaving] = useState(false);
-
-  const handlePasswordChange = async (e) => {
-    e.preventDefault();
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      showToast('Please fill in all password fields.', 'error');
-      return;
-    }
-    if (newPassword.length < 8) {
-      showToast('New password must be at least 8 characters.', 'error');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      showToast('New passwords do not match.', 'error');
-      return;
-    }
-    setPasswordSaving(true);
-    try {
-      await api.auth.updateProfile({ current_password: currentPassword, new_password: newPassword });
-      showToast('Password updated successfully!', 'success');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } catch (err) {
-      showToast(err.detail || 'Failed to update password. Check your current password and try again.', 'error');
-    } finally {
-      setPasswordSaving(false);
-    }
-  };
-
-  // ── Notification preferences ────────────────────────────────────────────
   const [notifPrefs, setNotifPrefs] = useState({
     newHarvest: true,
     priceDrops: true,
@@ -189,7 +159,10 @@ const AccountTab = () => {
     paymentConfirm: true,
     securityAlerts: true,
   });
-  const [notifSaving, setNotifSaving] = useState(false);
+  const notifSaving = false;
+  useEffect(() => {
+    try { const saved = JSON.parse(localStorage.getItem('fm_notification_preferences:' + (user?.email || ''))); if (saved && typeof saved === 'object') setNotifPrefs((defaults) => ({ ...defaults, ...saved })); } catch { /* Keep defaults when stored preferences are unavailable. */ }
+  }, [user?.email]);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const navigate = useNavigate();
 
@@ -197,17 +170,11 @@ const AccountTab = () => {
     setNotifPrefs(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleSaveNotifs = async () => {
-    setNotifSaving(true);
+  const handleSaveNotifs = () => {
     try {
-      await api.auth.updateProfile({ notification_preferences: notifPrefs });
-      showToast('Notification preferences saved!', 'success');
-    } catch {
-      // Backend may not support this field yet — save silently
-      showToast('Preferences saved locally.', 'success');
-    } finally {
-      setNotifSaving(false);
-    }
+      localStorage.setItem('fm_notification_preferences:' + (user?.email || ''), JSON.stringify(notifPrefs));
+      showToast('Preferences saved for this browser.', 'info');
+    } catch { showToast('Unable to save preferences in this browser.', 'error'); }
   };
 
   const subTabs = [
@@ -403,6 +370,7 @@ const AccountTab = () => {
           {/* ── NOTIFICATIONS TAB ──────────────────────────────────────── */}
           {settingsTab === 'notifications' && (
             <div className="flex flex-col gap-6 animate-in slide-in-from-bottom-2 duration-300">
+              <p className="text-sm text-on-surface-variant">Preferences are saved on this browser. Email and SMS delivery preferences are not available yet.</p>
               <section className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
                 <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-6">Market Alerts</h3>
                 <div className="flex flex-col gap-2">
@@ -467,57 +435,7 @@ const AccountTab = () => {
               <section className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-outline-variant/30">
                 <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-2">Change Password</h3>
                 <p className="font-body text-sm text-on-surface-variant font-medium mb-8">Choose a strong password to protect your account.</p>
-                <form className="flex flex-col gap-5 max-w-sm" onSubmit={handlePasswordChange}>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-body font-bold text-sm text-on-surface px-1">Current Password</label>
-                    <input
-                      type="password"
-                      placeholder="••••••••"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-body font-bold text-sm text-on-surface px-1">New Password</label>
-                    <input
-                      type="password"
-                      placeholder="Min. 8 characters"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all"
-                    />
-                    {newPassword.length > 0 && newPassword.length < 8 && (
-                      <p className="text-error font-body text-xs font-bold px-1">Must be at least 8 characters</p>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-body font-bold text-sm text-on-surface px-1">Confirm New Password</label>
-                    <input
-                      type="password"
-                      placeholder="Repeat new password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className={`w-full px-5 py-3.5 rounded-xl border bg-background/50 font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all ${
-                        confirmPassword && confirmPassword !== newPassword ? 'border-error focus:ring-error/20' : 'border-outline-variant'
-                      }`}
-                    />
-                    {confirmPassword && confirmPassword !== newPassword && (
-                      <p className="text-error font-body text-xs font-bold px-1">Passwords do not match</p>
-                    )}
-                  </div>
-                  <div className="pt-4">
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="md"
-                      className="font-bold !px-10"
-                      disabled={passwordSaving || newPassword !== confirmPassword || newPassword.length < 8}
-                    >
-                      {passwordSaving ? 'Updating…' : 'Update Password'}
-                    </Button>
-                  </div>
-                </form>
+                <Button href="/forgot-password" variant="primary">Reset password by email</Button>
               </section>
 
               <section className="bg-white rounded-3xl p-6 md:p-8 shadow-level-1 border border-red-500/10">

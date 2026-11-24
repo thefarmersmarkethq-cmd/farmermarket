@@ -16,7 +16,6 @@
  */
 
 import { getSession, clearSession, getRefreshToken, setTokens } from '../utils/session';
-import { enqueue } from '../utils/offlineQueue';
 import { mockRequest, mockUpload } from './mock';
 
 /** Backend connection mode: Set VITE_USE_MOCK=true (or legacy VITE_DEMO_MODE=true) to run offline, otherwise connect to live FastAPI backend. */
@@ -153,7 +152,7 @@ async function request(path, options = {}, retryOpts = {}) {
   // Demo mode: short-circuit to the offline mock layer (no network).
   if (DEMO_MODE) {
     const method = options.method || 'GET';
-    return mockRequest(method, path, options.body || {});
+    return mockRequest(method, path, options.body || {}, { idempotencyKey: options.idempotencyKey });
   }
 
   const session = getSession();
@@ -221,9 +220,8 @@ async function request(path, options = {}, retryOpts = {}) {
         }
         // Queue for replay when online
         // Never persist passwords or verification codes in the offline queue.
-        if (!path.startsWith('/auth/')) {
-          enqueue({ method: options.method || 'GET', url: path, body: options.body });
-        }
+        // Report the failure to the caller. Orders and payments must never be replayed
+        // later with a different session or without the original idempotency key.
         throw networkErr;
       }
 
@@ -239,17 +237,14 @@ async function request(path, options = {}, retryOpts = {}) {
           const newToken = await silentRefresh();
           if (newToken) {
             fetchOptions.headers['Authorization'] = `Bearer ${newToken}`;
-            const retried = await fetch(url, fetchOptions);
-            if (retried.ok) {
-              const contentType = retried.headers.get('content-type') || '';
-              return contentType.includes('application/json') ? await retried.json() : { detail: await retried.text() };
-            }
+            response = await fetch(url, fetchOptions);
           }
         }
-
-        clearSession();
-        window.dispatchEvent(new CustomEvent('auth:expired'));
-        throw { status: 401, detail: 'Session expired. Please log in again.' };
+        if (response.status === 401 && !isAuthEndpoint) {
+          clearSession();
+          window.dispatchEvent(new CustomEvent('auth:expired'));
+          throw { status: 401, detail: 'Session expired. Please log in again.' };
+        }
       }
 
       // Parse JSON body
@@ -265,7 +260,7 @@ async function request(path, options = {}, retryOpts = {}) {
       if (!response.ok) {
         const error = {
           status: response.status,
-          detail: data?.detail || data?.message || `Request failed with status ${response.status}`,
+          detail: Array.isArray(data?.detail) ? data.detail.map((item) => `${(item.loc || []).join('.')}: ${item.msg}`).join('; ') : data?.detail || data?.message || `Request failed with status ${response.status}`,
           data,
         };
 
@@ -316,7 +311,7 @@ async function request(path, options = {}, retryOpts = {}) {
  * @returns {Promise<any>}
  */
 async function upload(path, formData) {
-  if (DEMO_MODE) return mockUpload();
+  if (DEMO_MODE) return path.startsWith('/disputes/') ? mockRequest('POST', path, { description: formData.get('description') }) : mockUpload();
 
   const session = getSession();
   const headers = {};
@@ -426,12 +421,6 @@ const api = {
     googleLogin: (idToken, role = 'customer') =>
       request('/auth/google', { method: 'POST', body: { id_token: idToken, role } }),
 
-    /**
-     * Change user password.
-     * @param {{ old_password: string, new_password: string }} payload
-     */
-    changePassword: (payload) =>
-      request('/auth/change-password', { method: 'POST', body: payload }),
   },
 
   // ─────────────── Products ───────────────
@@ -482,13 +471,11 @@ const api = {
     updateStatus: (id, status, reason) =>
       request(`/products/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status, reason } }),
 
-    /** Get product review summary */
-    getSummary: (id) =>
-      request('/products/reviews/summary', { params: { product_id: id } }),
 
     /** Batch retrieve products by ID array */
     getBatch: (ids) =>
       request('/products/batch', { method: 'POST', body: { ids } }),
+    validateCart: (items) => request('/products/validate-cart', { method: 'POST', body: { items } }, { maxRetries: 0 }),
   },
 
   // Cowrywise is accessed only through our authenticated backend.
@@ -515,7 +502,7 @@ const api = {
      * Place a new order (customer only).
      * @param {{ items: Array<{product_id: string, quantity: number, unit_price: number}>, delivery_address: string, delivery_type?: string, notes?: string }} order
      */
-    place: (order) => request('/orders/', { method: 'POST', body: order }),
+    place: (order, idempotencyKey) => request('/orders/', { method: 'POST', body: order, idempotencyKey }, { maxRetries: 0 }),
 
     /**
      * Update order status (vendor/admin/rider).
@@ -528,7 +515,7 @@ const api = {
 
     /** Cancel an order before transit. */
     cancel: (id, note) =>
-      request(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { note } }),
+      request(`/orders/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status: 'Cancelled', note } }),
 
     /** Auto-detect user approximate city/coordinates by IP. */
     detectLocation: () =>
@@ -569,6 +556,7 @@ const api = {
 
     /** Get the authenticated vendor's own profile. */
     getMyProfile: () => request('/vendors/me/profile'),
+    getMyEarnings: () => request('/vendors/me/earnings'),
 
     /**
      * Update authenticated vendor's profile.
@@ -648,17 +636,6 @@ const api = {
     verifyPaystack: (payload) =>
       request('/wallet/paystack/verify', { method: 'POST', body: payload, idempotencyKey: `wallet-verify-${payload.reference}` }, { maxRetries: 0 }),
 
-    /** Get list of supported commercial banks for payout */
-    getBanks: () =>
-      request('/wallet/banks'),
-
-    /**
-     * Resolve bank account name using NUBAN account number and bank code.
-     * @param {string} accountNumber
-     * @param {string} bankCode
-     */
-    resolveAccount: (accountNumber, bankCode) =>
-      request('/wallet/resolve-account', { params: { account_number: accountNumber, bank_code: bankCode } }),
   },
 
   // ─────────────── Analytics (admin) ───────────────
@@ -736,7 +713,7 @@ const api = {
      * @param {{ name: string, phone: string, hub: string, status?: string }} rider
      */
     addRider: (rider) =>
-      request('/logistics/riders', { method: 'POST', body: rider }),
+      request('/logistics/riders', { method: 'POST', body: { ...rider, hub_name: rider.hub_name ?? rider.hub, hub: undefined } }),
 
     /**
      * Update a rider's details.
@@ -744,7 +721,7 @@ const api = {
      * @param {{ name?: string, phone?: string, hub?: string, status?: string }} updates
      */
     updateRider: (id, updates) =>
-      request(`/logistics/riders/${encodeURIComponent(id)}`, { method: 'PATCH', body: updates }),
+      request(`/logistics/riders/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...updates, hub_name: updates.hub_name ?? updates.hub, hub: undefined } }),
 
     /** Remove a rider by ID. */
     removeRider: (id) =>
@@ -806,21 +783,6 @@ const api = {
     submitPod: (orderId, payload) =>
       request(`/logistics/orders/${encodeURIComponent(orderId)}/pod`, { method: 'POST', body: payload }),
 
-    /**
-     * Find nearby active riders by GPS radius.
-     * @param {number} lat
-     * @param {number} lon
-     * @param {number} [radiusKm]
-     */
-    getNearbyRiders: (lat, lon, radiusKm = 10) =>
-      request('/logistics/riders/nearby', { params: { lat, lon, radius_km: radiusKm } }),
-
-    /**
-     * Customer rates courier performance.
-     * @param {{ order_id: string, rating: number, feedback?: string }} payload
-     */
-    rateDriver: (payload) =>
-      request('/logistics/rate-driver', { method: 'POST', body: payload }),
   },
 
   // ─────────────── Notifications ───────────────
@@ -874,8 +836,12 @@ const api = {
      * @param {string} disputeId
      * @param {{ file_url?: string, file_path?: string, file_type?: string, description?: string }} evidence
      */
-    addEvidence: (disputeId, evidence) =>
-      request(`/disputes/${encodeURIComponent(disputeId)}/evidence`, { method: 'POST', body: evidence }),
+    addEvidence: (disputeId, evidence) => {
+      const formData = new FormData();
+      if (evidence.file) formData.append('file', evidence.file);
+      if (evidence.description) formData.append('description', evidence.description);
+      return upload(`/disputes/${encodeURIComponent(disputeId)}/evidence`, formData);
+    },
 
     /**
      * Resolve a dispute (admin only).

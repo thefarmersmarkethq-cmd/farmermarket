@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import useUIStore from '../../../stores/useUIStore';
 import api from '../../../services/api';
 
@@ -33,9 +34,7 @@ const LogistProfileTab = ({ hubs = [], profile: initialProfile }) => {
     }
   );
   const [prefs, setPrefs] = useState({ push: true, sms: true, autoAssign: false });
-  const [pwd, setPwd] = useState({ current: '', next: '', confirm: '' });
   const [savingProfile, setSavingProfile] = useState(false);
-  const [savingPwd, setSavingPwd] = useState(false);
 
   const hub = hubs.find((h) => h.id === profile.hub_id);
   const update = (k, v) => setProfile((p) => ({ ...p, [k]: v }));
@@ -53,39 +52,9 @@ const LogistProfileTab = ({ hubs = [], profile: initialProfile }) => {
       });
       showToast('Dispatch profile updated successfully!', 'success');
     } catch (err) {
-      showToast(err.detail || 'Profile updated locally.', 'info');
+      showToast(err.detail || 'Unable to save profile.', 'error');
     } finally {
       setSavingProfile(false);
-    }
-  };
-
-  const handleChangePassword = async (e) => {
-    e.preventDefault();
-    if (!pwd.current || !pwd.next || !pwd.confirm) {
-      showToast('Please fill out all password fields.', 'error');
-      return;
-    }
-    if (pwd.next.length < 8) {
-      showToast('New password must be at least 8 characters.', 'error');
-      return;
-    }
-    if (pwd.next !== pwd.confirm) {
-      showToast('New passwords do not match.', 'error');
-      return;
-    }
-
-    setSavingPwd(true);
-    try {
-      await api.auth.updateProfile({
-        current_password: pwd.current,
-        new_password: pwd.next,
-      });
-      showToast('Password updated successfully!', 'success');
-      setPwd({ current: '', next: '', confirm: '' });
-    } catch (err) {
-      showToast(err.detail || 'Failed to update password. Check current password.', 'error');
-    } finally {
-      setSavingPwd(false);
     }
   };
 
@@ -194,41 +163,7 @@ const LogistProfileTab = ({ hubs = [], profile: initialProfile }) => {
       <div className="p-6 rounded-3xl bg-white border border-outline-variant/20 shadow-level-1">
         <h4 className="font-display font-bold text-on-surface text-lg mb-1">Security & Password</h4>
         <p className="text-xs text-on-surface-variant font-medium mb-4">Ensure your account is using a secure password.</p>
-        <form onSubmit={handleChangePassword} className="space-y-4">
-          <input
-            type="password"
-            placeholder="Current password"
-            value={pwd.current}
-            onChange={(e) => setPwd((p) => ({ ...p, current: e.target.value }))}
-            className={inputCls}
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <input
-              type="password"
-              placeholder="New password (min. 8 characters)"
-              value={pwd.next}
-              onChange={(e) => setPwd((p) => ({ ...p, next: e.target.value }))}
-              className={inputCls}
-            />
-            <input
-              type="password"
-              placeholder="Confirm new password"
-              value={pwd.confirm}
-              onChange={(e) => setPwd((p) => ({ ...p, confirm: e.target.value }))}
-              className={`${inputCls} ${pwd.confirm && pwd.confirm !== pwd.next ? 'border-error ring-1 ring-error/30' : ''}`}
-            />
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={savingPwd || !pwd.current || !pwd.next || pwd.next !== pwd.confirm}
-              className="px-6 py-2.5 rounded-full bg-primary text-white font-body font-bold text-xs hover:bg-primary-container hover:text-on-primary-container transition-all cursor-pointer disabled:opacity-40"
-            >
-              {savingPwd ? 'Updating…' : 'Update Password'}
-            </button>
-          </div>
-        </form>
+        <Link to="/logist-forgot-password" className="inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white">Reset password by email</Link>
       </div>
     </div>
   );

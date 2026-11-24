@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
 import useUIStore from '../../stores/useUIStore';
 
@@ -14,9 +14,13 @@ export default function ReportDisputeModal({ order, isOpen, onClose, onDisputeCr
   const showToast = useUIStore((s) => s.showToast);
   const [reason, setReason] = useState(DISPUTE_REASONS[0]);
   const [details, setDetails] = useState('');
-  const [photoUrl, setPhotoUrl] = useState('');
+  const [photo, setPhoto] = useState(null);
+  const [createdDisputeId, setCreatedDisputeId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  useEffect(() => {
+    setReason(DISPUTE_REASONS[0]); setDetails(''); setPhoto(null); setCreatedDisputeId(null); setError(null);
+  }, [order?.id]);
 
   if (!isOpen || !order) return null;
 
@@ -31,38 +35,15 @@ export default function ReportDisputeModal({ order, isOpen, onClose, onDisputeCr
     setError(null);
 
     try {
-      // 1. Create the dispute on the backend (with mock fallback for demo sessions)
-      const fullReason = `${reason} — ${details.trim()}`;
-      let res;
-      try {
-        res = await api.disputes.create({
-          order_id: order.id,
-          reason: fullReason,
-        });
-      } catch (disputeErr) {
-        const { mockRequest } = await import('../../services/mock');
-        res = await mockRequest('POST', '/disputes/', {
-          order_id: order.id,
-          reason: fullReason,
-        });
+      let disputeId = createdDisputeId;
+      if (!disputeId) {
+        const response = await api.disputes.create({ order_id: order.id, reason: reason + ' - ' + details.trim() });
+        disputeId = response?.dispute?.id || response?.id;
+        if (!disputeId) throw new Error('Report confirmation was not returned. Check with support before retrying.');
+        setCreatedDisputeId(disputeId);
       }
-
-      const disputeId = res?.dispute?.id || res?.id || 'DSP-MOCK';
-
-      // 2. If photo URL provided, attach evidence
-      if (disputeId && photoUrl.trim()) {
-        try {
-          await api.disputes.addEvidence(disputeId, {
-            file_url: photoUrl.trim(),
-            file_type: 'image/jpeg',
-            description: 'Customer uploaded proof of issue',
-          });
-        } catch (evidenceErr) {
-          console.warn('Could not attach dispute evidence:', evidenceErr);
-        }
-      }
-
-      showToast('Dispute opened. Support and the vendor have been notified.', 'success');
+      if (photo) await api.disputes.addEvidence(disputeId, { file: photo, description: 'Customer evidence for order ' + order.id });
+      showToast('Dispute submitted successfully.', 'success');
       if (onDisputeCreated) {
         onDisputeCreated(order.id);
       }
@@ -97,6 +78,7 @@ export default function ReportDisputeModal({ order, isOpen, onClose, onDisputeCr
             {error}
           </div>
         )}
+        {createdDisputeId && error && <p className="mb-3 text-xs text-on-surface-variant">Report {createdDisputeId} was created. Retry to attach the photo.</p>}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
@@ -143,14 +125,17 @@ export default function ReportDisputeModal({ order, isOpen, onClose, onDisputeCr
 
           <div>
             <label className="block font-body text-xs font-semibold text-on-surface mb-1.5">
-              Photo URL proof (optional)
+              Photo evidence (optional, up to 5 MB)
             </label>
             <input
-              type="url"
-              value={photoUrl}
-              onChange={(e) => setPhotoUrl(e.target.value)}
-              placeholder="https://example.com/photo.jpg"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-surface bg-surface/20 font-body text-xs text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/30"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => {
+                const file = event.target.files?.[0] || null;
+                if (file && file.size > 5 * 1024 * 1024) { setError('Choose an image under 5 MB.'); event.target.value = ''; setPhoto(null); return; }
+                setPhoto(file); setError(null);
+              }}
+              className="w-full rounded-xl border border-outline-variant p-3 text-xs"
             />
           </div>
 
@@ -168,7 +153,7 @@ export default function ReportDisputeModal({ order, isOpen, onClose, onDisputeCr
               disabled={submitting}
               className="px-5 py-2.5 rounded-xl bg-error text-white font-display text-xs font-bold shadow-xs hover:bg-error/90 active:scale-98 transition-all cursor-pointer disabled:opacity-50"
             >
-              {submitting ? 'Submitting...' : 'Submit Report'}
+              {submitting ? 'Submitting...' : createdDisputeId ? 'Retry evidence upload' : 'Submit Report'}
             </button>
           </div>
         </form>

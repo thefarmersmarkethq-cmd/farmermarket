@@ -1,0 +1,489 @@
+{
+  "backend": "https://fmlbackend.onrender.com",
+  "checkedAt": "2026-11-24T22:25:01.624Z",
+  "scope": "Anonymous GET and CORS preflight only. No mutations, credentials, payments or account changes were submitted.",
+  "publicProductEvidence": {
+    "hasVendorId": true,
+    "hasEmbeddedVendor": true
+  },
+  "results": [
+    {
+      "route": "/",
+      "status": 200,
+      "requiresAuth": false,
+      "result": "Reachable",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "status",
+          "service",
+          "version",
+          "docs"
+        ]
+      }
+    },
+    {
+      "route": "/admin/categories",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/admin/config",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/admin/products",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/analytics/",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/analytics/revenue",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/analytics/vendors",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/auth/me",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/disputes/",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/disputes/{dispute_id}",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/health/ready",
+      "status": 200,
+      "requiresAuth": false,
+      "result": "Reachable",
+      "readiness": {
+        "status": "ready",
+        "database": "available"
+      },
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "status",
+          "database"
+        ]
+      }
+    },
+    {
+      "route": "/logistics/hubs",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/logistics/pool",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/logistics/rider/kyc",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/logistics/riders",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/notifications/",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/orders/",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/orders/{order_id}",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/orders/{order_id}/tracking",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/orders/{order_id}/tracking/history",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/orders/detect-location",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/products/",
+      "status": 200,
+      "requiresAuth": false,
+      "result": "Reachable",
+      "responseShape": {
+        "type": "array",
+        "count": 8,
+        "itemKeys": [
+          "id",
+          "vendor_id",
+          "name",
+          "category",
+          "price",
+          "stock",
+          "origin",
+          "description",
+          "image_url",
+          "status",
+          "status_reason",
+          "created_at",
+          "updated_at",
+          "unit",
+          "is_organic",
+          "harvest_date",
+          "vendor"
+        ]
+      }
+    },
+    {
+      "route": "/products/{product_id}",
+      "status": 200,
+      "requiresAuth": false,
+      "result": "Reachable",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "id",
+          "vendor_id",
+          "name",
+          "category",
+          "price",
+          "stock",
+          "origin",
+          "description",
+          "image_url",
+          "status",
+          "status_reason",
+          "created_at",
+          "updated_at",
+          "unit",
+          "is_organic",
+          "harvest_date",
+          "vendor"
+        ]
+      }
+    },
+    {
+      "route": "/products/me",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/savings/",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/savings/operations",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/savings/status",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/savings/terms",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/vendors/",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/vendors/{vendor_id}",
+      "status": 404,
+      "requiresAuth": false,
+      "result": "Backend returned an error",
+      "detail": "Vendor not found.",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/vendors/me/earnings",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/vendors/me/products",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/vendors/me/profile",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/wallet/balance",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    },
+    {
+      "route": "/wallet/history",
+      "status": 401,
+      "requiresAuth": true,
+      "result": "Authentication enforced; signed-in behavior untested",
+      "responseShape": {
+        "type": "object",
+        "keys": [
+          "detail"
+        ]
+      }
+    }
+  ],
+  "cors": [
+    {
+      "origin": "http://localhost:5173",
+      "status": 200,
+      "allowOrigin": "http://localhost:5173",
+      "allowMethods": "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT",
+      "allowHeaders": "authorization,content-type,idempotency-key"
+    },
+    {
+      "origin": "http://127.0.0.1:5173",
+      "status": 400,
+      "allowOrigin": null,
+      "allowMethods": "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT",
+      "allowHeaders": "authorization,content-type,idempotency-key"
+    }
+  ]
+}

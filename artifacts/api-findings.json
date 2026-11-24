@@ -1,0 +1,55 @@
+{
+  "backend": "https://fmlbackend.onrender.com",
+  "schemaVersion": "2.1.0",
+  "configuration": {
+    "frontendApiUrlMatchesBackend": true,
+    "frontendWebSocketUrl": "wss://fmlbackend.onrender.com",
+    "savedEnvironmentUsesMocks": false,
+    "productionFrontendOrigin": "Not supplied; production CORS is not verified"
+  },
+  "contractAudit": {
+    "before": { "exportedMethods": 89, "matched": 81, "mismatches": 8 },
+    "after": { "exportedMethods": 85, "matched": 85, "mismatches": 0 },
+    "scope": "Method/path, request content type, required fields, sampled field types, and literal API call-site fields. This does not establish authenticated endpoint success or undocumented response formats."
+  },
+  "fixed": [
+    "Customer cancellation now uses PATCH /orders/{order_id}/status with status Cancelled, as documented by the backend.",
+    "Dispute evidence now uploads an actual file using multipart/form-data. Reports no longer fall back to fake successful submissions.",
+    "Payout requests include the required reference and use available wallet balance; the UI no longer fabricates successful settlements.",
+    "Rider create/update requests map hub to the backend hub_name field.",
+    "Expired-token refresh now preserves a subsequent 403 or validation response instead of incorrectly treating it as another expired session.",
+    "FastAPI JSON validation errors are converted into readable messages.",
+    "Failed orders and payments are no longer automatically replayed on reconnect without their original references.",
+    "Logistics failures no longer invent hubs, orders, riders, successful assignments or KYC verification.",
+    "Rider acceptance and duty failures now surface errors; pickup confirmation calls the backend, and proof of delivery no longer uses a placeholder photo.",
+    "Password settings use the supported email reset flow rather than posting password fields to a profile endpoint that ignores them.",
+    "Saved delivery address writes now surface failures and update the profile used by checkout.",
+    "Buy opens delivery/payment review before order creation, and checkout survives wallet funding redirects."
+  ],
+  "removedUnusedUnsupportedMethods": [
+    "POST /auth/change-password",
+    "GET /products/reviews/summary",
+    "GET /wallet/banks",
+    "GET /wallet/resolve-account",
+    "GET /logistics/riders/nearby",
+    "POST /logistics/rate-driver"
+  ],
+  "backendOrSessionFollowUp": [
+    "GET /vendors/{vendor_id} returned 404 Vendor not found for the non-empty vendor_id on a public approved product that also contains an embedded vendor. The backend vendor lookup or seed data needs investigation; this is not repaired by frontend route alignment.",
+    "Development CORS allows http://localhost:5173 but rejects http://127.0.0.1:5173. Allow any intended additional origins in the backend configuration.",
+    "The actual production frontend URL is needed for a production CORS check; the repository site URL is still a placeholder.",
+    "Authenticated customer, vendor, admin and rider business operations require signed-in test sessions; anonymous 401 responses only confirm authentication enforcement.",
+    "Live payments, refunds, payouts, OTP delivery, savings provider readiness and WebSocket events were not executed or fully verified.",
+    "Most backend response schemas are unspecified objects, so their authenticated response formats cannot be fully verified using OpenAPI alone.",
+    "Existing-hub editing has no backend update endpoint and now reports unavailable instead of saving only in memory.",
+    "Notification delivery preferences have no backend profile field; browser preferences are explicitly local.",
+    "Savings account creation, identity verification, provider-wallet creation, terms and operations are exposed by the backend but still need a frontend onboarding flow."
+  ],
+  "evidence": {
+    "schema": "backend-openapi.json",
+    "before": "artifacts/api-audit.before.json",
+    "after": "artifacts/api-audit.json",
+    "liveReadsAndCors": "artifacts/backend-connectivity.json"
+  },
+  "validation": { "testsPassed": 98, "testFilesPassed": 15, "productionBuild": "passed", "visualBrowserReview": "Unavailable in this session" }
+}

@@ -8,7 +8,6 @@ import ErrorState from '../ui/ErrorState';
 import useProductStore from '../../stores/useProductStore';
 import useCartStore from '../../stores/useCartStore';
 import useUIStore from '../../stores/useUIStore';
-import useWalletStore from '../../stores/useWalletStore';
 import { formatCurrency } from '../../utils/format';
 
 const BrowseTab = ({ onNavigate }) => {
@@ -46,9 +45,6 @@ const BrowseTab = ({ onNavigate }) => {
   const toggleWishlist = useUIStore((s) => s.toggleWishlist);
   const showToast = useUIStore((s) => s.showToast);
   const openProductDetails = useProductStore((s) => s.openProductDetails);
-  const walletBalance = useWalletStore((s) => s.walletBalance);
-  const refreshBalance = useWalletStore((s) => s.refreshBalance);
-  const addTransaction = useWalletStore((s) => s.addTransaction);
 
   const [showFilters, setShowFilters] = useState(false);
   const [visibleCount, setVisibleCount] = useState(12);
@@ -75,37 +71,13 @@ const BrowseTab = ({ onNavigate }) => {
     setVisibleCount(PAGE_SIZE);
   };
 
-  const handleBuyNow = async (product, quantity) => {
-    const unitPriceKobo = product.priceKobo || Math.round(Number(product.priceValue || 0) * 100);
-    const totalKobo = (unitPriceKobo * quantity) + (850 * 100);
-    const totalNaira = Math.round(totalKobo / 100);
-
-    if (walletBalance < totalNaira) {
-      showToast('Insufficient wallet balance to Buy Now. Please top up.', 'error');
-      return;
-    }
-
-    try {
-      const result = await buyNow(product, quantity);
-
-      // Refresh wallet
-      await refreshBalance();
-
-      // Add transaction
-      addTransaction({
-        id: `WTX-${Date.now()}`,
-        type: 'Payment',
-        amount: -totalNaira,
-        date: 'Just now',
-        status: 'Success',
-      });
-
-      showToast(`Purchase complete! Order placed for ${product.name}.`, 'success');
-
-      if (onNavigate) onNavigate('orders');
-    } catch (err) {
-      showToast(err.detail || 'Failed to place order.', 'error');
-    }
+  const handleBuyNow = (product, quantity) => {
+    try { buyNow(product, quantity); }
+    catch (err) { showToast(err.detail || err.message || 'Unable to start checkout.', 'error'); }
+  };
+  const handleAdd = (product, quantity) => {
+    try { addToCart(product, quantity); }
+    catch (err) { showToast(err.detail || err.message || 'Unable to add this item.', 'error'); }
   };
 
   return (
@@ -298,7 +270,7 @@ const BrowseTab = ({ onNavigate }) => {
                   </div>
 
                   <div className="grid grid-cols-2 gap-1">
-                    <Button variant="ghost" size="sm" className="w-full !px-1 !py-1.5 !text-[11px] font-bold active-press" onClick={() => addToCart(product, productQuantities[product.id] ?? 1)}>Add</Button>
+                    <Button variant="ghost" size="sm" className="w-full !px-1 !py-1.5 !text-[11px] font-bold active-press" onClick={() => handleAdd(product, productQuantities[product.id] ?? 1)}>Add</Button>
                     <Button variant="accent" size="sm" className="w-full !px-1 !py-1.5 !text-[11px] font-bold active-press shadow-sm" onClick={() => handleBuyNow(product, productQuantities[product.id] ?? 1)}>Buy</Button>
                   </div>
                 </div>

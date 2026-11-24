@@ -39,6 +39,7 @@ const useOrderStore = create((set, get) => ({
   fetchCustomerOrders: async () => {
     try {
       const data = await api.orders.list();
+      if (!Array.isArray(data)) throw new Error('Unable to load order history. Please try again.');
       if (Array.isArray(data)) {
         const mappedOrders = data.map((o) => ({
           id: o.id || '#FC-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
@@ -55,52 +56,19 @@ const useOrderStore = create((set, get) => ({
                 : o.status === 'Rejected'
                   ? 'bg-error/10 text-error font-medium'
                   : 'bg-surface text-on-surface-variant',
-          total: Math.round((o.total_kobo || 0) / 100),
+          total: (o.total_kobo || 0) / 100,
           itemsSummary: `${o.order_items?.length || 0} items`,
           items: (o.order_items || []).map((item) => ({
             name: item.products?.name || 'Product',
             qty: item.quantity || 1,
-            price: Math.round((item.unit_price_kobo || 0) / 100),
-            sub: Math.round((item.unit_price_kobo || 0) * (item.quantity || 1) / 100),
+            price: (item.unit_price_kobo || 0) / 100,
+            sub: (item.unit_price_kobo || 0) * (item.quantity || 1) / 100,
           })),
         }));
         set({ orders: mappedOrders, ordersError: null });
       }
     } catch (err) {
-      try {
-        const { mockRequest } = await import('../services/mock');
-        const fallbackOrders = await mockRequest('GET', '/orders/');
-        if (Array.isArray(fallbackOrders) && fallbackOrders.length > 0) {
-          const mappedOrders = fallbackOrders.map((o) => ({
-            id: o.id,
-            date: o.created_at ? new Date(o.created_at).toLocaleDateString() : 'Recent',
-            status: o.status || 'Processing',
-            address: o.delivery_address || 'Lekki Phase 1, Lagos',
-            customerName: o.customer_name || 'Customer',
-            badge: o.status === 'Delivered'
-              ? 'bg-secondary-container text-primary'
-              : o.status === 'In Transit'
-                ? 'bg-secondary/10 text-secondary font-medium'
-                : 'bg-surface text-on-surface-variant',
-            total: Math.round((o.total_kobo || 250000) / 100),
-            itemsSummary: `${o.items?.length || 2} items`,
-            items: (o.items || [
-              { name: 'Ofada Rice', quantity: 2 },
-              { name: 'Fresh Tomatoes', quantity: 1 }
-            ]).map((item) => ({
-              name: item.name || 'Produce',
-              qty: item.quantity || 1,
-              price: 2500,
-              sub: 2500 * (item.quantity || 1),
-            })),
-          }));
-          set({ orders: mappedOrders, ordersError: null });
-          return;
-        }
-      } catch {
-        // Ignore fallback error
-      }
-      set({ ordersError: err.detail || 'Failed to load orders.' });
+      set({ ordersError: err.detail || err.message || 'Failed to load orders.' });
     }
   },
 
@@ -112,7 +80,7 @@ const useOrderStore = create((set, get) => ({
   /** Cancel an order */
   cancelOrder: async (order) => {
     // Call API first — only update UI if it succeeds
-    await api.orders.updateStatus(order.id, 'Cancelled', 'Cancelled by customer');
+    await api.orders.cancel(order.id, 'Cancelled by customer');
 
     set((state) => ({
       orders: state.orders.map((o) =>

@@ -17,7 +17,7 @@ const VendorEarningsTab = ({
 }) => {
   const showToast = useUIStore((s) => s.showToast);
   const [payoutLoading, setPayoutLoading] = useState(false);
-  const canRequest = earningsSummary?.pendingPayout > 0;
+  const canRequest = earningsSummary?.availableBalance > 0;
 
   const handleRequestPayout = async () => {
     setPayoutLoading(true);
@@ -58,17 +58,17 @@ const VendorEarningsTab = ({
     <div className="animate-in fade-in duration-300 text-left">
       <div className="mb-8">
         <h2 className="font-display font-bold text-2xl text-on-surface tracking-tight">Earnings Reports</h2>
-        <p className="font-body text-sm text-on-surface-variant mt-1 font-medium font-semibold">Track payouts, check pending balances, and request instant bank settlements.</p>
+        <p className="font-body text-sm text-on-surface-variant mt-1 font-medium font-semibold">Track payouts, check pending balances, and request a payout from your available wallet balance.</p>
       </div>
 
       {/* Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="bg-white rounded-3xl p-6 border border-outline-variant/15 shadow-soft flex flex-col justify-between h-40 hover:shadow-level-1 transition-all">
           <div>
-            <p className="font-body text-[10px] text-on-surface-variant uppercase tracking-widest font-bold opacity-60">Total Revenue</p>
+            <p className="font-body text-[10px] text-on-surface-variant uppercase tracking-widest font-bold opacity-60">Wallet Balance</p>
             <p className="font-display font-bold text-3xl text-on-surface mt-3">{formatCurrency(earningsSummary?.totalRevenue || 0)}</p>
           </div>
-          <p className="font-body text-[10px] text-primary font-bold uppercase tracking-wider">Accumulated Sales</p>
+          <p className="font-body text-[10px] text-primary font-bold uppercase tracking-wider">Current shopping and earnings balance</p>
         </div>
 
         <div className="bg-white rounded-3xl p-6 border border-outline-variant/15 shadow-soft flex flex-col justify-between h-40 hover:shadow-level-1 transition-all">
@@ -84,10 +84,10 @@ const VendorEarningsTab = ({
           <div className="absolute top-0 right-0 w-24 h-24 bg-white/5 rounded-bl-full group-hover:scale-105 transition-transform"></div>
           <div>
             <div className="flex justify-between items-center relative z-10">
-              <p className="font-body text-[10px] text-white/50 uppercase tracking-widest font-bold">Pending Payout</p>
-              <Badge variant="green" className="!bg-secondary-container !text-primary border-none">Cleared</Badge>
+              <p className="font-body text-[10px] text-white/50 uppercase tracking-widest font-bold">Available for payout</p>
+              <Badge variant="green" className="!bg-secondary-container !text-primary border-none">Available</Badge>
             </div>
-            <p className="font-display font-bold text-3xl text-secondary-container mt-3 relative z-10">{formatCurrency(earningsSummary?.pendingPayout || 0)}</p>
+            <p className="font-display font-bold text-3xl text-secondary-container mt-3 relative z-10">{formatCurrency(earningsSummary?.availableBalance || 0)}</p>
           </div>
           <button
             onClick={handleRequestPayout}

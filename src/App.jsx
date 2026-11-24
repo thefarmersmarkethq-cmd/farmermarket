@@ -17,7 +17,6 @@ import ToastPortal from './components/ui/ToastPortal';
 import useUIStore from './stores/useUIStore';
 import useAuthStore from './stores/useAuthStore';
 import { usePageMeta } from './hooks/usePageMeta';
-import { processQueue } from './utils/offlineQueue';
 
 // Lazy load secondary routes & pages to split chunks
 const CustomerDashboard = React.lazy(() => import('./pages/CustomerDashboard'));
@@ -142,8 +141,7 @@ function App() {
   useEffect(() => {
     const handleOnline = () => {
       showToast('Your internet connection was restored.', 'success');
-      // Replay any API calls queued while offline
-      processQueue();
+      // Failed mutations require an explicit retry with their original reference.
     };
     const handleOffline = () => {
       showToast('You are currently offline. Checkouts and updates may fail.', 'warning');
