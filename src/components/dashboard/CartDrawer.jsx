@@ -22,7 +22,6 @@ const CartDrawer = () => {
   const walletBalance = useWalletStore((s) => s.walletBalance);
   const refreshBalance = useWalletStore((s) => s.refreshBalance);
   const addTransaction = useWalletStore((s) => s.addTransaction);
-  const topUp = useWalletStore((s) => s.topUp);
   const showToast = useUIStore((s) => s.showToast);
 
   const items = cartItems;
@@ -37,7 +36,6 @@ const CartDrawer = () => {
   const [deliveryAddress, setDeliveryAddress] = useState('14 Admiralty Way, Lekki Phase 1, Lagos State');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('wallet');
-  const [selectedDirectType, setSelectedDirectType] = useState('card');
 
   useEffect(() => {
     if (!isCartOpen) {
@@ -81,17 +79,15 @@ const CartDrawer = () => {
       try {
         if (paymentMethod === 'wallet') {
           if ((walletBalance ?? 0) < grandTotal) {
-            showToast('Insufficient wallet balance. Please select Direct Card / Transfer or top up.', 'error');
+            showToast('Insufficient wallet balance. Please add money to your wallet.', 'error');
             setCheckoutLoading(false);
             return;
           }
         } else {
-          // Direct Card / Transfer selected: auto top up by the full grandTotal
-          showToast('Processing direct payment...', 'info');
-          // Add a small 1s delay to simulate transaction verification
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          await topUp(grandTotal);
-          showToast(`Direct payment of ₦${grandTotal.toLocaleString()} processed successfully.`, 'success');
+          setIsCartOpen(false);
+          navigate('/dashboard/customer/wallet?amount=' + Math.max(100, grandTotal - (walletBalance || 0)).toFixed(2));
+          showToast('Add money in Wallet, then return to your cart to complete your order.', 'info');
+          return;
         }
 
         const newOrder = await checkout(deliveryFee, deliveryAddress, deliveryType);
@@ -311,8 +307,8 @@ const CartDrawer = () => {
                          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="10" width="18" height="12" rx="2"></rect><path d="M7 10V5a5 5 0 0 1 10 0v5"></path></svg>
                        </div>
                        <div>
-                         <p className="font-body font-bold text-sm">Direct Card / Transfer</p>
-                         <p className="font-body text-xs text-on-surface-variant mt-0.5 font-medium">Pay instantly via card or bank transfer</p>
+                         <p className="font-body font-bold text-sm">Add money by card / transfer</p>
+                         <p className="font-body text-xs text-on-surface-variant mt-0.5 font-medium">Fund your wallet through Paystack</p>
                        </div>
                      </div>
                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${paymentMethod === 'card_transfer' ? 'border-primary' : 'border-outline-variant'}`}>
@@ -321,76 +317,7 @@ const CartDrawer = () => {
                    </button>
                 </div>
 
-                {paymentMethod === 'card_transfer' && (
-                  <div className="mt-3 p-4 bg-surface-container-low rounded-xl border border-outline-variant/30 flex flex-col gap-3 animate-in fade-in duration-200">
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDirectType('card')}
-                        className={`flex-1 py-2 px-3 rounded-lg border text-xs font-bold text-center cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary-container ${
-                          selectedDirectType === 'card'
-                            ? 'border-primary bg-primary/5 text-primary'
-                            : 'border-outline-variant text-on-surface-variant hover:border-outline hover:text-on-surface'
-                        }`}
-                      >
-                        Credit Card
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDirectType('transfer')}
-                        className={`flex-1 py-2 px-3 rounded-lg border text-xs font-bold text-center cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary-container ${
-                          selectedDirectType === 'transfer'
-                            ? 'border-primary bg-primary/5 text-primary'
-                            : 'border-outline-variant text-on-surface-variant hover:border-outline hover:text-on-surface'
-                        }`}
-                      >
-                        Bank Transfer
-                      </button>
-                    </div>
-
-                    {selectedDirectType === 'card' ? (
-                      <div className="flex flex-col gap-2">
-                        <input
-                          type="text"
-                          placeholder="Card Number (simulated)"
-                          className="w-full text-xs text-on-surface bg-white border border-outline-variant/50 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-secondary-container font-body"
-                          defaultValue="4000 1234 5678 9010"
-                        />
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            placeholder="MM/YY"
-                            className="w-1/2 text-xs text-on-surface bg-white border border-outline-variant/50 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-secondary-container font-body"
-                            defaultValue="12/28"
-                          />
-                          <input
-                            type="password"
-                            placeholder="CVV"
-                            className="w-1/2 text-xs text-on-surface bg-white border border-outline-variant/50 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-secondary-container font-body"
-                            defaultValue="123"
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-xs text-on-surface-variant font-medium flex flex-col gap-1.5 p-2 bg-surface rounded-lg">
-                        <p className="font-bold text-on-surface">Transfer to local hub account:</p>
-                        <div className="flex justify-between">
-                          <span>Bank:</span>
-                          <span className="font-bold text-on-surface">Farmers Hub Bank</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Account:</span>
-                          <span className="font-bold text-on-surface font-mono">1023948576</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Name:</span>
-                          <span className="font-bold text-on-surface">Farmers Market Ltd.</span>
-                        </div>
-                        <p className="text-[10px] text-primary/80 mt-1 italic">Click 'Confirm & Pay' after transfer to verify payment.</p>
-                      </div>
-                    )}
-                  </div>
-                )}
+                {paymentMethod === 'card_transfer' && <p className="mt-3 text-xs text-on-surface-variant">Continue to Wallet to add money through Paystack, then return to your cart. Your order is placed only after you confirm payment with your wallet balance.</p>}
               </section>
 
               <section className="bg-surface-container-low rounded-xl p-4 border border-outline-variant/30 text-left">
@@ -419,7 +346,7 @@ const CartDrawer = () => {
             </span>
           </div>
           <Button variant="primary" size="lg" className="w-full active-press font-bold shadow-md" onClick={handleCheckoutClick} disabled={items.length === 0 || checkoutLoading}>
-            {checkoutLoading ? 'Processing...' : step === 'cart' ? `Checkout · ${formatCurrency(subtotal)}` : `Confirm & Pay · ${formatCurrency(grandTotal)}`}
+            {checkoutLoading ? 'Processing...' : step === 'cart' ? `Checkout · ${formatCurrency(subtotal)}` : paymentMethod === 'card_transfer' ? 'Continue to Wallet' : `Confirm & Pay · ${formatCurrency(grandTotal)}`}
           </Button>
           <p className="font-body text-[11px] text-on-surface-variant font-medium text-center mt-2.5">
             {step === 'cart' ? 'Delivery calculated at next step' : 'Secure payment via Market Wallet'}

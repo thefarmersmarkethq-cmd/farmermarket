@@ -41,6 +41,8 @@ let vendors = [
 
 const savingsGoals = [];
 const savingsWallets = new Map();
+const shoppingWallets = new Map();
+const walletPayments = new Map();
 const registeredProfiles = new Map();
 
 let categories = ['Grains', 'Vegetables', 'Protein', 'Tubers', 'Fruits', 'Oil'];
@@ -262,7 +264,19 @@ export async function mockRequest(method, path, body = {}) {
   // ── Orders ────────────────────────────────────────────────────────────
   if (m === 'GET' && path === '/orders/') return orders;
   if (m === 'POST' && path === '/orders/') {
-    const o = buildOrder({ id: genId('ORD'), status: 'Processing', customer_name: 'Demo Customer', ...body });
+    if (!session.isAuthenticated) throw { status: 401, detail: 'Please sign in.' };
+    if (!Array.isArray(body.items) || !body.items.length) throw { status: 422, detail: 'Your cart is empty.' };
+    const delivery = body.delivery_type === 'express' ? 150000 : 85000;
+    const total = body.items.reduce((sum, item) => {
+      const product = products.find((p) => p.id === item.product_id && p.status === 'Approved');
+      if (!product || !Number.isSafeInteger(item.quantity) || item.quantity <= 0 || item.quantity > product.stock) throw { status: 422, detail: 'A cart item is unavailable.' };
+      return sum + product.price * item.quantity;
+    }, delivery);
+    const balance = shoppingWallets.get(owner) ?? 2500000;
+    if (total > balance) throw { status: 422, detail: 'Insufficient wallet balance.' };
+    const o = buildOrder({ ...body, id: genId('ORD'), status: 'Processing', customer_name: 'Demo Customer', total_kobo: total });
+    shoppingWallets.set(owner, balance - total);
+    transactions.unshift({ id: genId('TRX'), user_email: owner, type: 'Purchase', amount_kobo: total, reference: o.id, status: 'Success', created_at: new Date().toISOString() });
     orders = [o, ...orders];
     return { order_id: o.id };
   }
@@ -321,12 +335,31 @@ export async function mockRequest(method, path, body = {}) {
   }
 
   // ── Wallet ────────────────────────────────────────────────────────────
-  if (m === 'GET' && path === '/wallet/balance') return { balance_kobo: 2500000 };
-  if (m === 'POST' && path === '/wallet/topup') return { new_balance_kobo: 2500000 + (body.amount_kobo || 0) };
-  if (m === 'GET' && path === '/wallet/history') return transactions;
+  if (path.startsWith('/wallet/')) {
+    if (!session.isAuthenticated) throw { status: 401, detail: 'Please sign in.' };
+    if (!shoppingWallets.has(owner)) shoppingWallets.set(owner, 2500000);
+  }
+  if (m === 'GET' && path === '/wallet/balance') return { balance_kobo: shoppingWallets.get(owner) };
+  if (m === 'POST' && path === '/wallet/topup') throw { status: 400, detail: 'Initialize and verify a payment before funding your wallet.' };
+  if (m === 'GET' && path === '/wallet/history') return transactions.filter((tx) => tx.user_email === owner);
   if (m === 'POST' && path === '/wallet/payout') return { status: 'Pending' };
-  if (m === 'POST' && path === '/wallet/paystack/init') return { reference: genId('PAY'), authorization_url: 'https://mock.paystack.co' };
-  if (m === 'POST' && path === '/wallet/paystack/verify') return { status: 'success' };
+  if (m === 'POST' && path === '/wallet/paystack/init') {
+    if (!Number.isSafeInteger(body.amount_kobo) || body.amount_kobo < 10000) throw { status: 422, detail: 'Minimum top-up is ₦100.' };
+    const reference = genId('DEMO-PAY');
+    walletPayments.set(reference, { owner, amount: body.amount_kobo, verified: false });
+    return { reference, mode: 'sandbox' };
+  }
+  if (m === 'POST' && path === '/wallet/paystack/verify') {
+    const payment = walletPayments.get(body.reference);
+    if (!payment || payment.owner !== owner) throw { status: 404, detail: 'Payment not found.' };
+    if (payment.amount !== body.amount_kobo) throw { status: 422, detail: 'Payment amount does not match.' };
+    if (!payment.verified) {
+      payment.verified = true;
+      shoppingWallets.set(owner, shoppingWallets.get(owner) + payment.amount);
+      transactions.unshift({ id: genId('TRX'), user_email: owner, type: 'TopUp', amount_kobo: payment.amount, reference: body.reference, status: 'Success', created_at: new Date().toISOString() });
+    }
+    return { status: 'success' };
+  }
 
   // ── Analytics ─────────────────────────────────────────────────────────
   if (m === 'GET' && path === '/analytics/') {

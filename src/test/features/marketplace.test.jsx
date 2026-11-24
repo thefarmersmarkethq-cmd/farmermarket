@@ -17,8 +17,9 @@ const signup = (props) => render(<MemoryRouter><Signup {...props} /></MemoryRout
 it('offers savings goal creation inside the wallet', async () => {
   api.savings.status.mockResolvedValue({ enabled: true, account_ready: true });
   api.savings.list.mockResolvedValue([]);
-  render(<WalletTab />);
-  expect(screen.getByRole('heading', { name: 'Market Wallet' })).toBeInTheDocument();
+  render(<MemoryRouter><WalletTab /></MemoryRouter>);
+  expect(screen.getByRole('heading', { name: /Market Wallet/ })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: /Manage savings/ }));
   expect(await screen.findByRole('button', { name: 'Create goal' })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Target savings' })).toContainElement(screen.getByLabelText('Goal name'));
   expect(screen.queryByRole('button', { name: 'View savings goals' })).not.toBeInTheDocument();

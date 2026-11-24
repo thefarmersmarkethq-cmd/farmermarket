@@ -10,6 +10,7 @@
 import { create } from 'zustand';
 import { getSession, setSession, clearSession } from '../utils/session';
 import api from '../services/api';
+import useWalletStore from './useWalletStore';
 
 //** Backend connection mode: Set VITE_USE_MOCK=true (or legacy VITE_DEMO_MODE=true) to run offline, otherwise connect to live FastAPI backend. */
 const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
@@ -178,6 +179,7 @@ const useAuthStore = create((set, get) => ({
     } catch {
       // Ignore API errors — still clear local session
     }
+    useWalletStore.getState().resetWallet();
     clearSession();
     set({
       isAuthenticated: false,
@@ -192,6 +194,7 @@ const useAuthStore = create((set, get) => ({
    * Clear session locally without API call (for 401 interceptions).
    */
   clearLocalSession: () => {
+    useWalletStore.getState().resetWallet();
     clearSession();
     set({
       isAuthenticated: false,

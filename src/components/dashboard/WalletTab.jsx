@@ -1,351 +1,193 @@
-import React, { useState, useEffect, useRef } from 'react';
-import Badge from '../ui/Badge';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Button from '../ui/Button';
 import SavingsTab from './SavingsTab';
 import useWalletStore from '../../stores/useWalletStore';
-import useAuthStore from '../../stores/useAuthStore';
 import useUIStore from '../../stores/useUIStore';
 import { formatCurrency } from '../../utils/format';
+import { toKobo } from '../../utils/savings';
+import { checkoutUrl } from '../../utils/wallet';
+import './wallet.css';
 
-// ── Inline modal for custom top-up amount ───────────────────────────────────
-const CustomTopUpModal = ({ onClose, onConfirm, loading }) => {
-  const [amount, setAmount] = useState('');
-  const inputRef = useRef(null);
+const surface = 'bg-white rounded-2xl border border-outline-variant/30 p-5 sm:p-7';
+const inputStyle = 'w-full rounded-xl border border-outline-variant bg-white px-4 py-3 font-body text-sm';
+const messageFor = (err) => err.detail || err.message || 'Unable to process this request. Please try again.';
 
+function WalletIcon({ name, className = '' }) {
+  const paths = {
+    plus: <path d="M12 5v14M5 12h14" />,
+    refresh: <><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></>,
+    wallet: <><path d="M20 8H5a2 2 0 0 1 0-4h13v4M4 8v11a1 1 0 0 0 1 1h15V8"/><path d="M20 12h-5v4h5"/></>,
+    eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></>,
+    search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,
+    download: <><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></>,
+    incoming: <path d="M18 6 6 18M6 7v11h11"/>,
+    outgoing: <path d="M6 18 18 6M7 6h11v11"/>,
+    arrow: <path d="m9 5 7 7-7 7"/>,
+    help: <><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/></>,
+  };
+  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
+
+function TopUpDialog({ initialAmount, onClose, onConfirm, busy }) {
+  const [amount, setAmount] = useState(initialAmount || '');
+  const [error, setError] = useState('');
+  const dialog = useRef(null);
+  useEffect(() => { dialog.current.showModal(); }, []);
+  const submit = async (event) => {
+    event.preventDefault(); setError('');
+    try {
+      if (toKobo(amount) < 10000) throw new Error('The minimum top-up is ₦100.');
+      await onConfirm(amount);
+    } catch (err) { setError(messageFor(err)); }
+  };
+  return <dialog ref={dialog} aria-labelledby="topup-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
+    className="wallet-dialog w-[calc(100%-2rem)] max-w-md rounded-3xl p-6 sm:p-8 backdrop:bg-primary/60 backdrop:backdrop-blur-sm">
+    <p className="wallet-eyebrow mb-3">TOP UP YOUR BALANCE</p>
+    <h2 id="topup-title" className="font-display text-xl font-bold">Add money to wallet</h2>
+    <p className="mt-2 text-sm text-on-surface-variant">Choose an amount, then complete payment on Paystack. Your balance updates after confirmation.</p>
+    <form onSubmit={submit} className="mt-5 flex flex-col gap-4">
+      <label className="font-body text-sm font-semibold">Amount (₦)
+        <input autoFocus className={inputStyle + ' mt-2'} type="number" min="100" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} />
+      </label>
+      <div className="flex flex-wrap gap-2">{[2000, 5000, 10000].map((value) => <button key={value} type="button" disabled={busy} onClick={() => setAmount(String(value))}
+        className="rounded-full border border-outline-variant px-3 py-2 text-xs font-bold hover:border-primary">{formatCurrency(value)}</button>)}</div>
+      {error && <p role="alert" className="text-sm text-error">{error}</p>}
+      <div className="wallet-modal-actions"><Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button type="submit" disabled={busy}>{busy ? 'Preparing checkout…' : 'Continue to payment'}</Button></div>
+    </form>
+  </dialog>;
+}
+
+export default function WalletTab() {
+  const location = useLocation();
+  const { walletBalance, walletTransactions, walletError, walletLoaded, walletLoading, walletBusy,
+    pendingPayment, restorePendingPayment, fetchWalletData, topUp, verifyPayment, dismissPayment } = useWalletStore();
+  const showToast = useUIStore((state) => state.showToast);
+  const [showTopUp, setShowTopUp] = useState(false);
+  const [initialAmount, setInitialAmount] = useState('');
+  const [paymentError, setPaymentError] = useState('');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [direction, setDirection] = useState('all');
+  const [selected, setSelected] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [balanceHidden, setBalanceHidden] = useState(false);
+  const callbackChecked = useRef(false);
+  useEffect(() => { restorePendingPayment(); }, [restorePendingPayment]);
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const val = parseInt(amount, 10);
-    if (!val || val < 100) return;
-    onConfirm(val);
+    const amount = new URLSearchParams(location.search).get('amount');
+    if (amount && !pendingPayment) {
+      try {
+        if (toKobo(amount) >= 10000) { setInitialAmount(amount); setShowTopUp(true); }
+      } catch { /* Invalid amounts never initiate a payment. */ }
+    }
+  }, [location.search]);
+  const checkPayment = async () => {
+    setPaymentError('');
+    try {
+      const result = await verifyPayment();
+      setNotice(result.refreshed ? 'Payment confirmed. Your wallet is up to date.' : 'Payment confirmed. Refresh to load your updated balance.');
+    } catch (err) { setPaymentError(messageFor(err)); }
   };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
-      <div className="absolute inset-0 bg-primary/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white w-full max-w-sm rounded-t-[28px] sm:rounded-3xl p-6 sm:p-7 shadow-level-3 border border-outline-variant/30 z-10 animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-300">
-        <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-4 sm:hidden" />
-        <h3 className="font-display font-bold text-xl text-on-surface tracking-tight mb-1">Custom Top-Up</h3>
-        <p className="font-body text-xs sm:text-sm text-on-surface-variant font-medium mb-6">Enter the amount you want to add to your wallet. Minimum ₦100.</p>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 font-display font-bold text-primary text-lg">₦</span>
-            <input
-              ref={inputRef}
-              type="number"
-              min="100"
-              step="50"
-              placeholder="e.g. 7,500"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full pl-9 pr-5 py-3.5 rounded-xl border border-outline-variant bg-background font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all"
-            />
-          </div>
-          <div className="flex gap-2 flex-wrap">
-            {[1000, 2500, 5000, 15000].map(preset => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setAmount(String(preset))}
-                className="px-3 py-1.5 rounded-full border border-outline-variant/50 font-body text-xs font-bold text-on-surface-variant hover:border-primary hover:text-primary transition-all cursor-pointer active-press"
-              >
-                ₦{preset.toLocaleString()}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-3 mt-3 pb-[max(8px,env(safe-area-inset-bottom))]">
-            <Button type="button" variant="ghost" size="md" className="flex-1 font-bold active-press" onClick={onClose}>Cancel</Button>
-            <Button type="submit" variant="primary" size="md" className="flex-1 font-bold active-press shadow-md" disabled={loading || !amount || parseInt(amount, 10) < 100}>
-              {loading ? 'Processing...' : 'Top Up'}
-            </Button>
-          </div>
-        </form>
-      </div>
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const reference = params.get('reference') || params.get('trxref');
+    if (reference && pendingPayment?.reference === reference && !callbackChecked.current) {
+      callbackChecked.current = true;
+      checkPayment();
+    }
+  }, [location.search, pendingPayment?.reference]);
+  const openTopUp = (amount = '') => { setInitialAmount(String(amount)); setShowTopUp(true); setPaymentError(''); setNotice(''); };
+  const startPayment = async (amount) => {
+    const payment = await topUp(amount);
+    setShowTopUp(false);
+    if (!payment.sandbox) window.location.assign(checkoutUrl(payment.authorization_url));
+  };
+  const refresh = async () => {
+    if (await fetchWalletData()) showToast('Wallet refreshed.', 'success');
+  };
+  const visible = walletTransactions.filter((tx) => {
+    const matchesText = [tx.type, tx.reference, tx.id].some((value) => String(value || '').toLowerCase().includes(query.toLowerCase()));
+    const matchesDirection = direction === 'all' || (direction === 'money-in' && tx.amount > 0) || (direction === 'money-out' && tx.amount < 0);
+    return matchesText && matchesDirection && (filter === 'all' || tx.status.toLowerCase() === filter);
+  });
+  const copyReference = async () => {
+    try { await navigator.clipboard.writeText(selected.reference || selected.id); showToast('Reference copied.', 'success'); }
+    catch { showToast('Unable to copy. Select the reference to copy it manually.', 'error'); }
+  };
+  const exportHistory = () => {
+    // Quote all fields and neutralize spreadsheet formula prefixes.
+    const cell = (value) => '"' + (typeof value === 'string' ? value.replace(/^[=+@\-]/, "'$&") : String(value ?? '')).replace(/"/g, '""') + '"';
+    const rows = [['Reference', 'Type', 'Amount (NGN)', 'Status', 'Date'], ...visible.map((tx) => [tx.reference || tx.id, tx.type, tx.amount, tx.status, tx.date])];
+    const url = URL.createObjectURL(new Blob([rows.map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'wallet-transactions.csv'; link.click(); URL.revokeObjectURL(url);
+  };
+  return <div className="market-wallet font-body text-on-surface">
+    {showTopUp && <TopUpDialog initialAmount={initialAmount} onClose={() => setShowTopUp(false)} onConfirm={startPayment} busy={walletBusy} />}
+    <div className="wallet-page-heading">
+      <div><p className="wallet-eyebrow">YOUR MONEY</p><h2>Market Wallet<span>.</span></h2><p>Your everyday shopping, a little more organised.</p></div>
+      <button className="wallet-refresh" onClick={refresh} disabled={walletLoading || walletBusy}><WalletIcon name="refresh" className={walletLoading ? 'animate-spin' : ''}/><span>{walletLoading ? 'Refreshing…' : 'Refresh Balance'}</span></button>
     </div>
-  );
-};
-
-const WalletTab = () => {
-  const walletBalance = useWalletStore((s) => s.walletBalance);
-  const topUp = useWalletStore((s) => s.topUp);
-  const walletTransactions = useWalletStore((s) => s.walletTransactions);
-  const fetchWalletData = useWalletStore((s) => s.fetchWalletData);
-  const user = useAuthStore((s) => s.user);
-  const showToast = useUIStore((s) => s.showToast);
-
-  const [topUpLoading, setTopUpLoading] = useState(null);
-  const [showCustomTopUp, setShowCustomTopUp] = useState(false);
-  const [customTopUpLoading, setCustomTopUpLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    try {
-      await fetchWalletData();
-      showToast('Wallet balance refreshed.', 'success');
-    } catch {
-      showToast('Failed to refresh wallet.', 'error');
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  const handleTopUp = async (amount) => {
-    setTopUpLoading(amount);
-    try {
-      await topUp(amount);
-      showToast(`Successfully added ${formatCurrency(amount)} to your wallet!`, 'success');
-    } catch (err) {
-      showToast(err.detail || 'Top-up failed. Please try again.', 'error');
-    } finally {
-      setTopUpLoading(null);
-    }
-  };
-
-  const handleCustomTopUp = async (amount) => {
-    setCustomTopUpLoading(true);
-    try {
-      await topUp(amount);
-      showToast(`Successfully added ${formatCurrency(amount)} to your wallet!`, 'success');
-      setShowCustomTopUp(false);
-    } catch (err) {
-      showToast(err.detail || 'Top-up failed. Please try again.', 'error');
-    } finally {
-      setCustomTopUpLoading(false);
-    }
-  };
-
-  const fullName = user?.full_name || user?.display_name || 'ADEBAYO O.';
-
-  return (
-    <div className="animate-in fade-in duration-300 flex flex-col gap-6 md:gap-8">
-      {/* Custom Top-Up Modal */}
-      {showCustomTopUp && (
-        <CustomTopUpModal
-          loading={customTopUpLoading}
-          onClose={() => setShowCustomTopUp(false)}
-          onConfirm={handleCustomTopUp}
-        />
-      )}
-
-      {/* Screen Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="font-display font-bold text-2xl md:text-3xl text-on-surface tracking-tight">Market Wallet</h2>
-          <p className="font-body text-xs sm:text-sm text-on-surface-variant font-medium mt-1">
-            Fast, zero-fee shopping balance stored securely for direct farm checkouts.
-          </p>
-        </div>
-        <button
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-outline-variant/30 text-on-surface text-xs font-bold shadow-xs hover:border-primary/40 active-press cursor-pointer transition-all"
-        >
-          <svg className={`w-3.5 h-3.5 text-primary ${refreshing ? 'animate-spin' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
-          </svg>
-          {refreshing ? 'Refreshing...' : 'Refresh Balance'}
-        </button>
+    {walletError && <p role="alert" className="rounded-xl bg-error/10 p-4 text-sm text-error">{walletError} Your last available data is shown.</p>}
+    {notice && <p role="status" className="rounded-xl bg-primary/10 p-4 text-sm text-primary">{notice}</p>}
+    <div className="wallet-overview">
+    <section aria-label="Wallet balance" className="wallet-balance">
+      <div className="wallet-card-topline"><span className="wallet-account-label"><WalletIcon name="wallet"/>Shopping wallet</span><span className="wallet-currency">NGN</span></div>
+      <div className="wallet-balance-content"><div className="wallet-balance-label"><span>Available balance</span><button type="button" aria-label={balanceHidden ? 'Show balance' : 'Hide balance'} onClick={() => setBalanceHidden(!balanceHidden)} aria-pressed={balanceHidden}><WalletIcon name="eye"/></button></div>
+      <p className="wallet-balance-number">{balanceHidden ? '••••••' : walletLoaded ? formatCurrency(walletBalance) : walletLoading ? 'Loading…' : 'Unavailable'}</p>
+      <p className="wallet-balance-caption">Ready for your next fresh find.</p></div>
+      <div className="wallet-balance-actions">
+        <button className="wallet-add-money" onClick={() => openTopUp()} disabled={walletBusy || !!pendingPayment}><WalletIcon name="plus"/>Add money</button>
+        <span>Pay for orders directly<br/>with your wallet balance.</span>
       </div>
-
-      {/* Hero Wallet Card */}
-      <div className="rounded-3xl sm:rounded-[2.5rem] bg-primary p-6 sm:p-10 text-white shadow-level-2 border-b-6 sm:border-b-8 border-secondary-container relative overflow-hidden group">
-        <div className="absolute top-0 right-0 w-48 sm:w-64 h-48 sm:h-64 bg-white/5 rounded-bl-full pointer-events-none group-hover:scale-105 transition-transform duration-700"></div>
-        <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="font-body text-[10px] sm:text-xs text-white/60 uppercase tracking-[0.2em] font-bold">Available Balance</span>
-              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/10 text-secondary-container border border-white/10 text-[10px] font-bold">
-                <span className="w-1.5 h-1.5 rounded-full bg-secondary-container animate-pulse"></span>
-                <span>Funds Secured</span>
-              </div>
-            </div>
-            <p className="font-display font-bold text-4xl sm:text-5xl md:text-6xl text-secondary-container tracking-tighter">
-              {formatCurrency(walletBalance)}
-            </p>
-            <p className="font-body text-xs text-white/70 mt-2 font-medium max-w-sm">
-              Use your wallet balance to checkout instantaneously with 0% gateway transaction fees.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full md:w-auto">
-            <button
-              onClick={() => handleTopUp(2000)}
-              disabled={topUpLoading !== null}
-              className="px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/10 font-display font-bold text-xs sm:text-sm active-press transition-all cursor-pointer text-center"
-            >
-              {topUpLoading === 2000 ? 'Processing...' : '+ ₦2,000'}
-            </button>
-            <button
-              onClick={() => handleTopUp(5000)}
-              disabled={topUpLoading !== null}
-              className="px-5 py-3 rounded-2xl bg-secondary-container text-primary font-display font-bold text-xs sm:text-sm shadow-md active-press transition-all cursor-pointer text-center"
-            >
-              {topUpLoading === 5000 ? 'Processing...' : '+ ₦5,000'}
-            </button>
-            <button
-              onClick={() => handleTopUp(10000)}
-              disabled={topUpLoading !== null}
-              className="px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white border border-white/10 font-display font-bold text-xs sm:text-sm active-press transition-all cursor-pointer text-center"
-            >
-              {topUpLoading === 10000 ? 'Processing...' : '+ ₦10,000'}
-            </button>
-            <button
-              onClick={() => setShowCustomTopUp(true)}
-              className="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-secondary-container border border-secondary-container/30 font-display font-bold text-xs sm:text-sm active-press transition-all cursor-pointer text-center"
-            >
-              Custom Amount
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <section id="savings" aria-label="Target savings" className="border-t border-outline-variant/40 pt-6 sm:pt-8 scroll-mt-20">
-        <SavingsTab />
-      </section>
-
-      {/* Two Column Grid: Saved Payment Methods & Security */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Saved Methods */}
-        <section className="bg-white rounded-3xl p-6 sm:p-8 shadow-level-1 border border-outline-variant/30 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-4 mb-6">
-              <div>
-                <h3 className="font-display font-bold text-lg sm:text-xl text-on-surface tracking-tight">Saved Payment Methods</h3>
-                <p className="font-body text-xs text-on-surface-variant font-medium mt-0.5">Linked payment sources for funding your account.</p>
-              </div>
-              <Badge variant="green">2 Active</Badge>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-              {/* Virtual Card */}
-              <div className="rounded-2xl sm:rounded-3xl bg-primary text-white p-5 sm:p-6 shadow-sm relative overflow-hidden group min-h-[170px] flex flex-col justify-between border-b-4 border-secondary-container">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-white/5 rounded-bl-full group-hover:scale-110 transition-transform duration-700"></div>
-                <div className="relative z-10 flex justify-between items-start">
-                  <div className="w-8 h-5 bg-white/20 rounded"></div>
-                  <span className="font-body text-[9px] font-bold tracking-[0.2em] opacity-70">DEBIT · PRIMARY</span>
-                </div>
-                <div className="relative z-10">
-                  <p className="font-display font-bold text-xl tracking-wider">•••• •••• •••• 2048</p>
-                  <div className="flex justify-between items-center mt-4 text-[10px] font-bold uppercase tracking-wider opacity-80">
-                    <span>EXP 08/28</span>
-                    <span className="bg-white/20 px-2 py-0.5 rounded">{fullName.toUpperCase().slice(0, 12)}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Virtual Account Bank Transfer */}
-              <div className="rounded-2xl sm:rounded-3xl border border-outline-variant/30 bg-surface-container-low p-5 sm:p-6 flex flex-col justify-between min-h-[170px]">
-                <div>
-                  <div className="flex justify-between items-start">
-                    <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center text-primary shadow-xs">
-                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 21v-4m18 4v-4M3 10h18M5 10V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3m0 11H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2z"></path></svg>
-                    </div>
-                    <span className="font-body text-[9px] font-bold tracking-wider text-on-surface-variant opacity-70 uppercase">INSTANT</span>
-                  </div>
-                  <h4 className="font-display font-bold text-base text-on-surface mt-3 tracking-tight">Bank Transfer</h4>
-                  <p className="font-body text-xs text-on-surface-variant font-medium mt-0.5">FCMB Virtual Account</p>
-                </div>
-                <button type="button" onClick={() => showToast('Virtual account details copied to clipboard.', 'success')} className="font-body text-xs text-primary font-bold hover:underline self-start cursor-pointer active-press">
-                  Copy Details
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => showToast('Card linking integration ready.', 'info')}
-            className="w-full py-3.5 rounded-2xl border-2 border-dashed border-outline-variant/60 text-on-surface-variant font-body font-bold text-xs sm:text-sm hover:border-primary/50 hover:text-primary transition-all flex items-center justify-center gap-2 cursor-pointer active-press"
-          >
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            Link New Payment Method
-          </button>
-        </section>
-
-        {/* Security & Benefits Guarantee */}
-        <section className="bg-white rounded-3xl p-6 sm:p-8 shadow-level-1 border border-outline-variant/30 flex flex-col justify-between">
-          <div>
-            <h3 className="font-display font-bold text-lg sm:text-xl text-on-surface tracking-tight mb-2">Wallet Protection & Security</h3>
-            <p className="font-body text-xs sm:text-sm text-on-surface-variant font-medium mb-6">
-              Your wallet balance is held in regulated partner trust accounts with continuous 256-bit encryption.
-            </p>
-            <div className="flex flex-col gap-3.5">
-              {[
-                { title: 'Instant Farm Checkout', desc: 'No OTP delay; one-click confirm & pay for fresh produce.' },
-                { title: 'Zero Transaction Fees', desc: 'Pay ₦0 processing fee when checking out directly with wallet balance.' },
-                { title: 'Automated Refund Guarantee', desc: 'Cancelled or returned orders are instantly refunded to your wallet balance.' },
-              ].map((b) => (
-                <div key={b.title} className="flex items-start gap-3 p-3.5 rounded-2xl bg-surface-container-low border border-outline-variant/20">
-                  <div>
-                    <p className="font-body font-bold text-xs sm:text-sm text-on-surface">{b.title}</p>
-                    <p className="font-body text-[11px] sm:text-xs text-on-surface-variant font-medium mt-0.5">{b.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="mt-6 pt-4 border-t border-outline-variant/20 flex items-center justify-between text-[11px] font-bold text-on-surface-variant">
-            <span>PCI-DSS Level 1 Compliant</span>
-            <span className="text-primary font-extrabold">NDIC Insured Partner</span>
-          </div>
-        </section>
-      </div>
-
-      {/* Wallet Activity Ledger */}
-      <section className="bg-white rounded-3xl p-6 sm:p-8 shadow-level-1 border border-outline-variant/30">
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <div>
-            <h3 className="font-display font-bold text-lg sm:text-xl text-on-surface tracking-tight">Wallet Activity</h3>
-            <p className="font-body text-xs text-on-surface-variant font-medium mt-0.5">Complete historical ledger of balance top-ups and order payments.</p>
-          </div>
-          <span className="font-body text-xs font-bold text-primary">{walletTransactions.length} records</span>
-        </div>
-
-        {walletTransactions.length === 0 ? (
-          <div className="text-center py-12 px-4 rounded-2xl bg-surface-container-low border border-outline-variant/20">
-            <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto mb-3">
-              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><circle cx="12" cy="12" r="2"></circle></svg>
-            </div>
-            <p className="font-display font-bold text-base text-on-surface">No transactions yet</p>
-            <p className="font-body text-xs text-on-surface-variant font-medium mt-1 max-w-sm mx-auto">
-              Top up your wallet balance to start enjoying instant one-click farm checkout.
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1.5 divide-y divide-outline-variant/10">
-            {walletTransactions.map((tx) => (
-              <div key={tx.id} className="flex items-center justify-between py-3.5 px-2 hover:bg-surface-container-low rounded-xl transition-colors">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${tx.amount > 0 ? 'bg-secondary-container/20 text-primary' : 'bg-primary/5 text-on-surface-variant'}`}>
-                    {tx.amount > 0 ? (
-                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
-                    ) : (
-                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-body font-bold text-xs sm:text-sm text-on-surface truncate">{tx.type} · <span className="font-mono text-xs opacity-75">{tx.id}</span></p>
-                    <p className="font-body text-[11px] text-on-surface-variant font-medium mt-0.5">{tx.date} · <span className="text-primary font-bold">{tx.status}</span></p>
-                  </div>
-                </div>
-
-                <div className="text-right shrink-0 ml-3">
-                  <p className={`font-display font-bold text-sm sm:text-base tracking-tight ${tx.amount > 0 ? 'text-primary' : 'text-on-surface'}`}>
-                    {tx.amount > 0 ? `+${formatCurrency(tx.amount)}` : formatCurrency(tx.amount)}
-                  </p>
-                  <span className="font-body text-[10px] uppercase font-bold tracking-wider text-on-surface-variant opacity-60">Success</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <div className="wallet-quick-topups"><span>Quick top-up</span><div>{[2000, 5000, 10000].map((amount) => <button key={amount} disabled={walletBusy || !!pendingPayment} onClick={() => openTopUp(amount)}>+ {formatCurrency(amount)}</button>)}</div></div>
+    </section>
+    <section id="savings" aria-label="Target savings" className="wallet-savings scroll-mt-20"><SavingsTab embedded /></section>
     </div>
-  );
-};
+    {pendingPayment && <section aria-label="Pending payment" className={surface}>
+      <h3 className="font-display text-lg font-bold">Payment awaiting confirmation</h3>
+      <p className="mt-2 text-sm">{formatCurrency(pendingPayment.amount_kobo / 100)} · <span className="break-all font-mono">{pendingPayment.reference}</span></p>
+      <p className="mt-2 text-sm text-on-surface-variant">{pendingPayment.sandbox ? 'Demo payment. No real money is moved.' : 'Complete payment on Paystack, then check its status here. An incomplete payment does not change your wallet balance.'}</p>
+      {paymentError && <p role="alert" className="mt-3 text-sm text-error">{paymentError}</p>}
+      <div className="mt-4 flex flex-wrap gap-3">
+        {pendingPayment.authorization_url && <a href={checkoutUrl(pendingPayment.authorization_url)} className="rounded-xl border border-outline-variant px-4 py-3 text-sm font-bold">Continue checkout</a>}
+        <Button onClick={checkPayment} disabled={walletBusy}>{walletBusy ? 'Checking…' : pendingPayment.sandbox ? 'Confirm demo payment' : 'Check payment status'}</Button>
+        <Button variant="ghost" onClick={() => { dismissPayment(); setPaymentError(''); }} disabled={walletBusy}>Dismiss payment</Button>
+      </div>
+      <p className="mt-3 text-xs text-on-surface-variant">Dismissing hides this reminder; it does not cancel a payment or refund a completed charge.</p>
+    </section>}
+    <div className="wallet-funding-note"><span className="wallet-provider-mark" aria-hidden="true"><i/><i/><i/></span><p><strong>A simple way to add money.</strong> Pay with a card or bank transfer through Paystack. Your balance updates after payment is confirmed.</p></div>
+    <section aria-label="Wallet activity" className="wallet-activity">
+      <div className="wallet-activity-heading"><div><h3>Wallet Activity</h3><p>Every top-up, purchase and refund, in one place.</p></div><button className="wallet-export" onClick={exportHistory} disabled={!visible.length}><WalletIcon name="download"/>Export CSV</button></div>
+      <div className="wallet-history-controls">
+        <div className="wallet-direction-tabs" aria-label="Transaction direction">{[['all', 'All activity'], ['money-in', 'Money in'], ['money-out', 'Money out']].map(([value, label]) => <button key={value} onClick={() => setDirection(value)} aria-pressed={direction === value} className={direction === value ? 'is-active' : ''}>{label}</button>)}</div>
+        <div className="wallet-history-search"><label><span className="sr-only">Search transactions</span><WalletIcon name="search"/><input placeholder="Search activity" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <label><span className="sr-only">Filter transactions</span><select value={filter} onChange={(event) => setFilter(event.target.value)}>
+          <option value="all">All statuses</option><option value="success">Successful</option><option value="pending">Pending</option><option value="failed">Failed</option>
+        </select></label></div>
+      </div>
+      {!visible.length ? <div className="wallet-empty"><span><WalletIcon name={query || filter !== 'all' ? 'search' : 'wallet'}/></span><h4>{walletTransactions.length ? 'Nothing matches just yet' : 'Your activity starts here'}</h4><p>{walletLoading ? 'Loading transactions…' : walletTransactions.length ? 'No transactions match your filters.' : walletError ? 'Transaction history is unavailable. Refresh to try again.' : 'No transactions yet. Add money to get started.'}</p>{!walletTransactions.length && <button onClick={() => openTopUp()} disabled={walletBusy || !!pendingPayment}>Add money to your wallet <span aria-hidden="true">→</span></button>}</div> :
+        <div className="wallet-transactions"><div className="wallet-transaction-labels"><span>Transaction</span><span>Date & time</span><span>Status</span><span>Amount</span><span/></div>{visible.map((tx, index) => <button key={tx.id || index} onClick={() => setSelected(tx)} aria-label={'View ' + tx.type + ' ' + (tx.reference || tx.id)} className="wallet-transaction">
+          <span className="wallet-transaction-description"><span className={'wallet-direction-icon ' + (tx.amount > 0 ? 'is-credit' : '')}><WalletIcon name={tx.amount > 0 ? 'incoming' : 'outgoing'}/></span><span><strong>{tx.type}</strong><small>{tx.reference || tx.id}</small></span></span>
+          <span className="wallet-transaction-date">{tx.date}</span>
+          <span className={'wallet-status status-' + tx.status.toLowerCase().replace(/[^a-z]/g, '')}><i/>{tx.status}</span>
+          <span className={'wallet-transaction-amount ' + (tx.amount > 0 ? 'is-credit' : '')}>{tx.amount > 0 ? '+' : ''}{formatCurrency(tx.amount)}</span><WalletIcon name="arrow" className="wallet-row-chevron"/>
+        </button>)}</div>}
+      <div className="wallet-history-footer"><span>Showing {visible.length} of {walletTransactions.length} transactions</span><span>Amounts in Nigerian Naira (NGN)</span></div>
+    </section>
+    <div className="wallet-help"><WalletIcon name="help"/><p>Something doesn’t look right? <a href="/contact">We’re here to help.</a></p><span>Keep your payment reference handy.</span></div>
+    {selected && <TransactionDetails transaction={selected} onClose={() => setSelected(null)} onCopy={copyReference} />}
+  </div>;
+}
 
-export default WalletTab;
+function TransactionDetails({ transaction: tx, onClose, onCopy }) {
+  const dialog = useRef(null);
+  useEffect(() => { dialog.current.showModal(); }, []);
+  return <dialog ref={dialog} aria-labelledby="transaction-title" onCancel={onClose} className="wallet-dialog w-[calc(100%-2rem)] max-w-md rounded-3xl p-6 backdrop:bg-primary/60">
+    <p className="wallet-eyebrow mb-3">YOUR WALLET RECORD</p>
+    <h2 id="transaction-title" className="font-display text-xl font-bold">Transaction details</h2>
+    <dl className="my-5 space-y-3 text-sm">{[['Type', tx.type], ['Amount', formatCurrency(tx.amount)], ['Status', tx.status], ['Date', tx.date], ['Reference', tx.reference || tx.id]].map(([label, value]) => <div key={label}><dt className="text-on-surface-variant">{label}</dt><dd className="mt-1 break-all font-semibold">{value}</dd></div>)}</dl>
+    <div className="wallet-modal-actions"><Button variant="ghost" onClick={onClose}>Close</Button><Button onClick={onCopy}>Copy reference</Button></div>
+  </dialog>;
+}

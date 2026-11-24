@@ -639,14 +639,14 @@ const api = {
      * @param {number} amountKobo
      */
     initPaystack: (amountKobo) =>
-      request('/wallet/paystack/init', { method: 'POST', body: { amount_kobo: amountKobo } }),
+      request('/wallet/paystack/init', { method: 'POST', body: { amount_kobo: amountKobo } }, { maxRetries: 0 }),
 
     /**
      * Verify a Paystack transaction and credit wallet.
      * @param {{ amount_kobo: number, reference: string }} payload
      */
     verifyPaystack: (payload) =>
-      request('/wallet/paystack/verify', { method: 'POST', body: payload }),
+      request('/wallet/paystack/verify', { method: 'POST', body: payload, idempotencyKey: `wallet-verify-${payload.reference}` }, { maxRetries: 0 }),
 
     /** Get list of supported commercial banks for payout */
     getBanks: () =>

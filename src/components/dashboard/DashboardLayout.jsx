@@ -229,12 +229,10 @@ const DashboardLayout = ({
       )}
 
       {/* ===== Main Content Area ===== */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className={`flex-1 flex flex-col min-w-0 transition-[margin] duration-300 ${isCollapsed ? 'md:ml-20' : 'md:ml-64'}`}>
         {/* Navbar */}
         <header
-          className={`h-14 md:h-16 bg-primary/95 backdrop-blur-xl border-b border-white/10 px-4 md:px-6 flex items-center justify-between sticky top-0 z-30 transition-all duration-300 shadow-sm pt-[env(safe-area-inset-top,0px)] ${
-            isCollapsed ? 'ml-0 md:ml-20' : 'ml-0 md:ml-64'
-          }`}
+          className="h-14 md:h-16 bg-primary/95 backdrop-blur-xl border-b border-white/10 px-4 md:px-6 flex items-center justify-between sticky top-0 z-30 transition-all duration-300 shadow-sm pt-[env(safe-area-inset-top,0px)]"
         >
           <div className="flex items-center gap-2 md:gap-4 relative z-10">
             <button
@@ -392,9 +390,7 @@ const DashboardLayout = ({
 
         {/* Main Content */}
         <main
-          className={`flex-1 transition-all duration-300 ${
-            isCollapsed ? 'ml-0 md:ml-20' : 'ml-0 md:ml-64'
-          } px-3.5 py-4 md:px-8 md:py-8 pb-28 md:pb-8 max-w-container-max mx-auto w-full`}
+          className="flex-1 px-3.5 py-4 md:px-8 md:py-8 pb-28 md:pb-8 max-w-container-max mx-auto w-full min-w-0"
         >
           {loading ? (
             <div className="flex items-center justify-center py-20">

@@ -4,7 +4,7 @@ import Button from '../ui/Button';
 import { formatCurrency } from '../../utils/format';
 import { savingsDays, toKobo } from '../../utils/savings';
 
-export default function SavingsTab() {
+export default function SavingsTab({ embedded = false }) {
   const [status, setStatus] = useState(null);
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,6 +16,7 @@ export default function SavingsTab() {
   const [date, setDate] = useState('');
   const [interest, setInterest] = useState(false);
   const [amounts, setAmounts] = useState({});
+  const [expanded, setExpanded] = useState(false);
   const operations = useRef(new Map());
   const keyFor = (signature) => {
     if (!operations.current.has(signature)) operations.current.set(signature, crypto.randomUUID());
@@ -67,11 +68,23 @@ export default function SavingsTab() {
   };
   const inputClass = 'mt-2 w-full rounded-xl border border-outline-variant px-4 py-3 bg-white';
   const ready = status?.enabled && status?.account_ready;
+  const totalSaved = goals.reduce((total, goal) => total + goal.balance_kobo, 0);
+  if (embedded && !expanded) return <div className="wallet-savings-preview">
+    <div className="wallet-card-topline"><span className="wallet-eyebrow">TARGET SAVINGS</span><span className="wallet-savings-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span></div>
+    <h3>Make room for your<br className="hidden sm:block" /> next market day.</h3>
+    <p className="wallet-savings-caption">Set a food budget. Build it up, one saving at a time.</p>
+    {loading ? <p role="status" className="wallet-savings-summary">Loading savings…</p> : ready ? <>
+      <div className="wallet-savings-summary"><strong>{formatCurrency(totalSaved / 100)}</strong><span>saved across {goals.length} {goals.length === 1 ? 'goal' : 'goals'}</span></div>
+      {goals[0] && <div className="wallet-goal-preview"><div><span>{goals[0].name}</span><span>{Math.min(100, Math.round(goals[0].balance_kobo / goals[0].target_amount_kobo * 100) || 0)}%</span></div><progress max="100" value={Math.min(100, goals[0].balance_kobo / goals[0].target_amount_kobo * 100 || 0)} aria-label={goals[0].name + ' progress'} /></div>}
+    </> : <p className="wallet-savings-summary text-sm">{error || (status?.enabled ? 'Complete verification to start saving.' : 'Savings activation pending.')}</p>}
+    <button type="button" className="wallet-savings-action" onClick={() => setExpanded(true)}>{ready ? 'Manage savings' : 'View savings details'}<span aria-hidden="true">↗</span></button>
+    <p className="wallet-savings-note">Powered by Cowrywise · separate from your shopping balance</p>
+  </div>;
   return <div className="flex flex-col gap-6 font-body">
     <div className="flex flex-wrap justify-between gap-4 items-start">
       <div><h2 className="font-display font-bold text-3xl">Target Savings</h2>
         <p className="mt-2 text-on-surface-variant">Save towards your next food purchase with Cowrywise.</p></div>
-      <Button onClick={refresh} disabled={loading || busy} variant="ghost">Refresh savings</Button>
+      <div className="flex flex-wrap gap-2"><Button onClick={refresh} disabled={loading || busy} variant="ghost">Refresh savings</Button>{embedded && <Button variant="ghost" onClick={() => setExpanded(false)}>Close savings</Button>}</div>
     </div>
     {error && <p role="alert" className="rounded-xl p-4 bg-error/10 text-error">{error}</p>}
     {message && <p role="status" className="rounded-xl p-4 bg-primary/10 text-primary">{message}</p>}
