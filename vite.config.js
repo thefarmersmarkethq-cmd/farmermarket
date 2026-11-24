@@ -4,6 +4,16 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://fmlbackend.onrender.com',
+        changeOrigin: true,
+        secure: true,
+        rewrite: (requestPath) => requestPath.replace(/^\/api(?=\/|$)/, ''),
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',

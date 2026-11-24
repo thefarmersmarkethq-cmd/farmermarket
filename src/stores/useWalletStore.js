@@ -3,8 +3,8 @@ import api from '../services/api';
 import { toKobo } from '../utils/savings';
 import { checkoutUrl, mapWalletTransaction, readPendingPayment, walletStorageKey } from '../utils/wallet';
 import { getSession } from '../utils/session';
+import { USE_MOCK_BACKEND as DEMO_MODE } from '../utils/backendConfig';
 
-const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
 const errorText = (err) => err.detail || err.message || 'Wallet service unavailable. Please try again.';
 
 const useWalletStore = create((set, get) => ({

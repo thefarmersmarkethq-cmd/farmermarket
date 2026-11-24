@@ -1,0 +1,27 @@
+{
+  "origin": "http://127.0.0.1:5174",
+  "checkedAt": "2026-11-24T22:37:08.378Z",
+  "mockDataUsed": false,
+  "scope": "Read-only requests through the running frontend server, using the same /api paths as the browser. No authentication or mutations performed.",
+  "health": {
+    "status": 200,
+    "json": true,
+    "readiness": "ready",
+    "database": "available"
+  },
+  "products": {
+    "status": 200,
+    "json": true,
+    "count": 8
+  },
+  "protectedWallet": {
+    "status": 401,
+    "json": true,
+    "authenticationEnforced": true
+  },
+  "queryForwarding": {
+    "status": 200,
+    "categoryFilterApplied": true
+  },
+  "passed": true
+}

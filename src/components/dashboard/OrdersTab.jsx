@@ -11,7 +11,7 @@ import useTrackingStore from '../../stores/useTrackingStore';
 import LiveMap from '../tracking/LiveMap';
 import { formatCurrency } from '../../utils/format';
 import ReportDisputeModal from './ReportDisputeModal';
-const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
+import { USE_MOCK_BACKEND as DEMO_MODE } from '../../utils/backendConfig';
 
 const OrdersTab = ({ onNavigate }) => {
   const selectedOrderForTracking = useOrderStore((s) => s.selectedOrderForTracking);

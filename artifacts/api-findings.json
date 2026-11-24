@@ -51,5 +51,16 @@
     "after": "artifacts/api-audit.json",
     "liveReadsAndCors": "artifacts/backend-connectivity.json"
   },
-  "validation": { "testsPassed": 98, "testFilesPassed": 15, "productionBuild": "passed", "visualBrowserReview": "Unavailable in this session" }
+  "validation": { "testsPassed": 103, "testFilesPassed": 17, "productionBuild": "passed", "visualBrowserReview": "Unavailable in this session" },
+  "connectionFix": {
+    "browserApiBase": "/api",
+    "proxyTarget": "https://fmlbackend.onrender.com",
+    "developmentProxy": "Configured in vite.config.js",
+    "productionProxy": "Configured ahead of the SPA fallback in vercel.json",
+    "productionDemoMode": "Disabled even if old demo flags are set",
+    "privateResponseCaching": "Disabled",
+    "localFrontendForwarding": "Verified against the live backend: health 200, products 200, category query forwarded, protected wallet 401",
+    "evidence": "artifacts/frontend-connection.json",
+    "deployedSiteVerification": "Actual frontend URL is still required. The same-origin proxy removes browser CORS dependencies for REST requests after deployment."
+  }
 }

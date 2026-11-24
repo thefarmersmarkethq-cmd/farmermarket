@@ -17,15 +17,17 @@
 
 import { getSession, clearSession, getRefreshToken, setTokens } from '../utils/session';
 import { mockRequest, mockUpload } from './mock';
+import { API_BASE_URL, USE_MOCK_BACKEND as DEMO_MODE } from '../utils/backendConfig';
 
-/** Backend connection mode: Set VITE_USE_MOCK=true (or legacy VITE_DEMO_MODE=true) to run offline, otherwise connect to live FastAPI backend. */
-const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
+/** Mock data is available only in development; production uses the live backend. */
 
 // ---------------------------------------------------------------------------
 // Configuration
 // ---------------------------------------------------------------------------
 
-const BASE_URL = (import.meta.env.VITE_API_URL || 'https://fmlbackend.onrender.com').replace(/\/+$/, '');
+// Keep the browser on its own origin. Vite and Vercel forward /api to the backend.
+// Explicit alternative backends can still be configured with VITE_API_URL.
+const BASE_URL = API_BASE_URL;
 
 /** Default retry policy */
 const RETRY_CONFIG = {
@@ -188,6 +190,7 @@ async function request(path, options = {}, retryOpts = {}) {
   const fetchOptions = {
     method: options.method || 'GET',
     headers,
+    cache: 'no-store',
   };
 
   if (options.body) {
@@ -254,6 +257,7 @@ async function request(path, options = {}, retryOpts = {}) {
         data = await response.json();
       } else {
         const text = await response.text();
+        if (response.ok && response.status !== 204) throw { status: 502, detail: 'The market service could not be reached. Please try again.' };
         data = { detail: text };
       }
 

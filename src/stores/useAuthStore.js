@@ -12,9 +12,6 @@ import { getSession, setSession, clearSession } from '../utils/session';
 import api from '../services/api';
 import useWalletStore from './useWalletStore';
 
-//** Backend connection mode: Set VITE_USE_MOCK=true (or legacy VITE_DEMO_MODE=true) to run offline, otherwise connect to live FastAPI backend. */
-const DEMO_MODE = import.meta.env.VITE_USE_MOCK === 'true' || import.meta.env.VITE_DEMO_MODE === 'true';
-const DEMO_ROLE = (import.meta.env.VITE_DEMO_ROLE || 'customer').toLowerCase();
 
 const useAuthStore = create((set, get) => ({
   // ── State ──────────────────────────────────────────────────────────────
