@@ -81,7 +81,7 @@ const AdminDashboard = () => {
   const [newCategory, setNewCategory] = useState('');
   const [trackingOrder, setTrackingOrder] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
-  // Bug 4 fix: invite email state (was hardcoded to operator@farmconnect.ng)
+  // Bug 4 fix: invite email state (was hardcoded to operator@farmersmarketltd.com)
   const [inviteEmail, setInviteEmail] = useState('');
   const [showInviteModal, setShowInviteModal] = useState(false);
 

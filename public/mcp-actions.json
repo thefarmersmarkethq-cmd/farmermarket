@@ -1,7 +1,7 @@
 {
   "version": "1.0",
-  "site": "https://farmconnect.example.com",
-  "description": "WebMCP-style action registry for Farmers Market (Farm-Connect). WebMCP is an emerging W3C browser draft (2026) — this file documents the actions an AI browsing agent can discover and complete on the public, unauthenticated surface.",
+  "site": "https://farmersmarketltd.com",
+  "description": "WebMCP-style action registry for Farmers Market. WebMCP is an emerging W3C browser draft (2026) — this file documents the actions an AI browsing agent can discover and complete on the public, unauthenticated surface.",
   "generated": "2026-08-01",
   "actions": [
     {

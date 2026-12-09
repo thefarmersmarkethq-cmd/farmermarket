@@ -1,6 +1,5 @@
-# Farmers Market (Farm-Connect) — robots.txt
+# Farmers Market — robots.txt
 #
-# ⚠️ PLACEHOLDER DOMAIN — update the Sitemap URL to the production domain.
 # Keep in sync with src/utils/siteConfig.js and index.html.
 #
 # This is a client-side-rendered SPA (React + Vite). Crawlers that execute
@@ -28,4 +27,4 @@ Disallow: /unauthorised
 # Note: /assets/* (built JS/CSS) is intentionally NOT blocked — Google and
 # Bing need it to render the SPA. Do not add a global "Disallow: /assets/".
 
-Sitemap: https://farmconnect.example.com/sitemap.xml
+Sitemap: https://farmersmarketltd.com/sitemap.xml

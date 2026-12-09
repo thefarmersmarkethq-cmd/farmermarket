@@ -1,5 +1,5 @@
 /**
- * session.js — DRY session utility for farm-connect
+ * session.js — DRY session utility for Farmers Market
  *
  * Replaces ad-hoc localStorage.getItem('currentUser') JSON reads
  * scattered across the codebase. Adds a lightweight signature so

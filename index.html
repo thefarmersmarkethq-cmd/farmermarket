@@ -8,7 +8,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="format-detection" content="telephone=no" />
 
-    <!-- ⚠️ PLACEHOLDER DOMAIN — replace "farmconnect.example.com" with the real production domain before launch.
+    <!-- Production domain: https://farmersmarketltd.com.
          Keep src/utils/siteConfig.js, public/robots.txt, public/sitemap.xml, public/llms.txt,
          public/mcp-actions.json and public/.well-known/agent.json in sync. -->
 
@@ -19,15 +19,15 @@
     <meta name="theme-color" content="#012d1d">
 
     <!-- Canonical -->
-    <link rel="canonical" href="https://farmconnect.example.com/" />
+    <link rel="canonical" href="https://farmersmarketltd.com/" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Farmers Market">
     <meta property="og:title" content="Farmers Market — Fresh Food Direct From Nigerian Farms">
     <meta property="og:description" content="Fresh food, your budget, your terms. Direct from Nigerian farms to your doorstep.">
-    <meta property="og:url" content="https://farmconnect.example.com/">
-    <meta property="og:image" content="https://farmconnect.example.com/hero_farm.png">
+    <meta property="og:url" content="https://farmersmarketltd.com/">
+    <meta property="og:image" content="https://farmersmarketltd.com/hero_farm.png">
     <meta property="og:image:alt" content="A vibrant harvest basket full of fresh Nigerian farm produce">
     <meta property="og:locale" content="en_NG">
 
@@ -35,7 +35,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Farmers Market — Fresh Food Direct From Nigerian Farms">
     <meta name="twitter:description" content="Fresh food, your budget, your terms. Direct from Nigerian farms to your doorstep.">
-    <meta name="twitter:image" content="https://farmconnect.example.com/hero_farm.png">
+    <meta name="twitter:image" content="https://farmersmarketltd.com/hero_farm.png">
     <meta name="twitter:image:alt" content="A vibrant harvest basket full of fresh Nigerian farm produce">
     <!-- twitter:site — add the @handle once a public account exists -->
     <!-- <meta name="twitter:site" content="@farmersmarket_ng"> -->
@@ -51,15 +51,15 @@
       "@graph": [
         {
           "@type": "Organization",
-          "@id": "https://farmconnect.example.com/#organization",
+          "@id": "https://farmersmarketltd.com/#organization",
           "name": "Farmers Market",
-          "alternateName": "Farm-Connect",
-          "url": "https://farmconnect.example.com/",
+          "alternateName": "Farmers Market",
+          "url": "https://farmersmarketltd.com/",
           "logo": {
             "@type": "ImageObject",
-            "url": "https://farmconnect.example.com/hero_farm.png"
+            "url": "https://farmersmarketltd.com/hero_farm.png"
           },
-          "description": "Farm-Connect marketplace: Nigerian farm-to-consumer e-commerce with fair prices, flexible quantities and nationwide delivery.",
+          "description": "Farmers Market marketplace: Nigerian farm-to-consumer e-commerce with fair prices, flexible quantities and nationwide delivery.",
           "contactPoint": {
             "@type": "ContactPoint",
             "contactType": "customer support",
@@ -70,12 +70,12 @@
         },
         {
           "@type": "OnlineStore",
-          "@id": "https://farmconnect.example.com/#onlinestore",
+          "@id": "https://farmersmarketltd.com/#onlinestore",
           "name": "Farmers Market",
-          "url": "https://farmconnect.example.com/",
-          "image": "https://farmconnect.example.com/hero_farm.png",
+          "url": "https://farmersmarketltd.com/",
+          "image": "https://farmersmarketltd.com/hero_farm.png",
           "description": "Buy fresh Nigerian farm produce directly from 500+ partner farms. Pay on demand, no subscriptions, nationwide delivery.",
-          "parentOrganization": { "@id": "https://farmconnect.example.com/#organization" },
+          "parentOrganization": { "@id": "https://farmersmarketltd.com/#organization" },
           "currenciesAccepted": "NGN",
           "paymentAccepted": "Bank Transfer, Debit Card",
           "priceRange": "₦180 - ₦1,200 per kg",
@@ -83,15 +83,15 @@
         },
         {
           "@type": "WebSite",
-          "@id": "https://farmconnect.example.com/#website",
+          "@id": "https://farmersmarketltd.com/#website",
           "name": "Farmers Market",
-          "url": "https://farmconnect.example.com/",
-          "publisher": { "@id": "https://farmconnect.example.com/#organization" },
+          "url": "https://farmersmarketltd.com/",
+          "publisher": { "@id": "https://farmersmarketltd.com/#organization" },
           "potentialAction": {
             "@type": "SearchAction",
             "target": {
               "@type": "EntryPoint",
-              "urlTemplate": "https://farmconnect.example.com/dashboard/customer/browse?search={search_term_string}"
+              "urlTemplate": "https://farmersmarketltd.com/dashboard/customer/browse?search={search_term_string}"
             },
             "query-input": "required name=search_term_string"
           }
@@ -111,21 +111,21 @@
       {
         "@context": "https://schema.org",
         "@type": "Product",
-        "@id": "https://farmconnect.example.com/products/rice#product",
+        "@id": "https://farmersmarketltd.com/products/rice#product",
         "name": "Local Rice",
-        "image": "https://farmconnect.example.com/product_rice.png",
+        "image": "https://farmersmarketltd.com/product_rice.png",
         "description": "Grown organically in the fertile soils of Ogun State...",
         "sku": "rice",
         "category": "Grains",
         "brand": { "@type": "Brand", "name": "Farmers Market" },
         "offers": {
           "@type": "Offer",
-          "url": "https://farmconnect.example.com/products/rice",
+          "url": "https://farmersmarketltd.com/products/rice",
           "priceCurrency": "NGN",
           "price": "480.00",
           "priceValidUntil": "2026-12-31",
           "availability": "https://schema.org/InStock",
-          "seller": { "@id": "https://farmconnect.example.com/#organization" }
+          "seller": { "@id": "https://farmersmarketltd.com/#organization" }
         },
         "aggregateRating": {
           "@type": "AggregateRating",

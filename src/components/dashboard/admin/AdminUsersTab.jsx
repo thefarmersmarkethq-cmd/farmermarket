@@ -130,7 +130,7 @@ const AdminUsersTab = ({ users, editingUser, setEditingUser, onSaveUser, onShowT
               <input
                 type="email"
                 required
-                placeholder="operator@farmconnect.ng"
+                placeholder="operator@farmersmarketltd.com"
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-outline-variant font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20"

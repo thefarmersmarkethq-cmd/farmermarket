@@ -46,7 +46,7 @@ const LogistLogin = () => {
       <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-secondary-container/5 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
 
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
@@ -70,7 +70,7 @@ const LogistLogin = () => {
               Log in to the Logistics Dispatch Portal to assign riders, monitor active deliveries, and ensure every harvest reaches its destination.
             </p>
           </div>
-          
+
           <div className="relative z-10">
             <div className="flex -space-x-3 mb-4">
               {[1, 2, 3].map(i => (
@@ -92,10 +92,10 @@ const LogistLogin = () => {
             <form className="mt-8 flex flex-col gap-5" onSubmit={handleSubmit}>
               <div className="flex flex-col gap-1.5">
                 <label className="font-body font-bold text-sm text-on-surface">Email Address</label>
-                <input 
-                  type="email" 
+                <input
+                  type="email"
                   required
-                  placeholder="dispatch@farmconnect.ng" 
+                  placeholder="dispatch@farmersmarketltd.com"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setError(''); }}
                   className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50"
@@ -107,10 +107,10 @@ const LogistLogin = () => {
                   <label className="font-body font-bold text-sm text-on-surface">Password</label>
                   <Link to="/logist-forgot-password" className="font-body text-xs text-primary font-bold hover:underline">Forgot?</Link>
                 </div>
-                <input 
-                  type="password" 
+                <input
+                  type="password"
                   required
-                  placeholder="••••••••" 
+                  placeholder="••••••••"
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); setError(''); }}
                   className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50"

@@ -1,6 +1,6 @@
 import { savingsDays } from '../utils/savings';
 /**
- * mock.js — Offline demo data layer for Farm Connect
+ * mock.js — Offline demo data layer for Farmers Market
  *
  * Used when `VITE_DEMO_MODE=true` is set. Every `request()` / `upload()` call
  * in api.js is routed here instead of hitting the network, so the entire UI can
@@ -14,7 +14,7 @@ import { savingsDays } from '../utils/savings';
 import { getSession } from '../utils/session';
 
 const DEMO_ROLE = (import.meta.env.VITE_DEMO_ROLE || 'customer').toLowerCase();
-const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL || 'demo@farmconnect.ng';
+const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL || 'demo@farmersmarketltd.com';
 const DEMO_NAME = import.meta.env.VITE_DEMO_NAME || 'Demo User';
 
 // ---------------------------------------------------------------------------
@@ -33,10 +33,10 @@ let products = [
 ];
 
 let vendors = [
-  { id: 'VND-001', full_name: 'Adebayo Farms', display_name: 'Adebayo Farms', email: 'adebayo@farmconnect.ng', location: 'Abeokuta, Ogun', products_count: 18, rating: 4.6, status: 'Active' },
-  { id: 'VND-002', full_name: 'Kano Fresh Co.', display_name: 'Kano Fresh Co.', email: 'kano@farmconnect.ng', location: 'Kano, Kano', products_count: 24, rating: 4.2, status: 'Active' },
-  { id: 'VND-003', full_name: 'Lagos Catch', display_name: 'Lagos Catch', email: 'lagos@farmconnect.ng', location: 'Lagos Island, Lagos', products_count: 9, rating: 3.8, status: 'Pending Approval' },
-  { id: 'VND-004', full_name: 'Benue Roots', display_name: 'Benue Roots', email: 'benue@farmconnect.ng', location: 'Makurdi, Benue', products_count: 31, rating: 4.9, status: 'Suspended' },
+  { id: 'VND-001', full_name: 'Adebayo Farms', display_name: 'Adebayo Farms', email: 'adebayo@farmersmarketltd.com', location: 'Abeokuta, Ogun', products_count: 18, rating: 4.6, status: 'Active' },
+  { id: 'VND-002', full_name: 'Kano Fresh Co.', display_name: 'Kano Fresh Co.', email: 'kano@farmersmarketltd.com', location: 'Kano, Kano', products_count: 24, rating: 4.2, status: 'Active' },
+  { id: 'VND-003', full_name: 'Lagos Catch', display_name: 'Lagos Catch', email: 'lagos@farmersmarketltd.com', location: 'Lagos Island, Lagos', products_count: 9, rating: 3.8, status: 'Pending Approval' },
+  { id: 'VND-004', full_name: 'Benue Roots', display_name: 'Benue Roots', email: 'benue@farmersmarketltd.com', location: 'Makurdi, Benue', products_count: 31, rating: 4.9, status: 'Suspended' },
 ];
 
 const savingsGoals = [];

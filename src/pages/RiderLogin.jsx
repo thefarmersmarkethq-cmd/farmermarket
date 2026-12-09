@@ -43,7 +43,7 @@ const RiderLogin = () => {
   };
 
   const fillDemo = () => {
-    setEmail('rider@farmconnect.ng');
+    setEmail('rider@farmersmarketltd.com');
     setPassword('password123');
     setError('');
   };
@@ -138,7 +138,7 @@ const RiderLogin = () => {
                 <input
                   type="email"
                   required
-                  placeholder="rider@farmconnect.ng"
+                  placeholder="rider@farmersmarketltd.com"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setError(''); }}
                   className="w-full px-4 py-3 rounded-xl border border-outline-variant bg-surface-container-low font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-primary/20 transition-all"

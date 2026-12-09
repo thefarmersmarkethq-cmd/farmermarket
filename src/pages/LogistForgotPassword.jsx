@@ -71,7 +71,7 @@ const LogistForgotPassword = () => {
             <input
               type="email"
               required
-              placeholder="dispatch@farmconnect.ng"
+              placeholder="dispatch@farmersmarketltd.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={isLoading}

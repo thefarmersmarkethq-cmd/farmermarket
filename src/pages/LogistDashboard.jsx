@@ -186,7 +186,7 @@ const LogistDashboard = () => {
       />
     ),
     fleet: <LogistRidersTab riders={riders} hubs={hubs} loading={loading} error={error} onAddRider={addRider} onUpdateRider={updateRider} onDeleteRider={deleteRider} onVerifyKYC={verifyRiderKYC} onRetry={fetchLogisticsData} readOnly={false} />,
-    profile: <LogistProfileTab hubs={hubs} profile={{ name: user?.full_name || 'Dispatch Lead', email: user?.email || 'dispatch@farmconnect.ng', phone: user?.phone || '+234 801 000 0000', hub_id: hubs[0]?.id || '' }} />,
+    profile: <LogistProfileTab hubs={hubs} profile={{ name: user?.full_name || 'Dispatch Lead', email: user?.email || 'dispatch@farmersmarketltd.com', phone: user?.phone || '+234 801 000 0000', hub_id: hubs[0]?.id || '' }} />,
   };
 
   const handleLogout = async () => {

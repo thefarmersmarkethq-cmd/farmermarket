@@ -1,13 +1,16 @@
 {
   "version": "1.0",
   "name": "Farmers Market",
-  "legal_name": "Farmers Market (Farm-Connect)",
+  "legal_name": "Farmers Market",
   "description": "Nigerian farm-to-consumer marketplace. Buy fresh produce directly from 500+ partner farms, at fair prices, with nationwide delivery.",
-  "url": "https://farmconnect.example.com",
-  "placeholder_domain_note": "Replace farmconnect.example.com with the real production domain before launch.",
-  "languages": ["en"],
+  "url": "https://farmersmarketltd.com",
+  "languages": [
+    "en"
+  ],
   "country": "NG",
-  "currencies": ["NGN"],
+  "currencies": [
+    "NGN"
+  ],
   "capabilities": [
     {
       "type": "public_web",

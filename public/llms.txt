@@ -1,8 +1,7 @@
-# Farmers Market (Farm-Connect)
+# Farmers Market
 
-> Farm-Connect is a Nigerian farm-to-consumer marketplace. Households buy fresh produce directly from 500+ partner farms at fair, transparent prices — no middlemen, no subscriptions, nationwide delivery.
+> Farmers Market is a Nigerian farm-to-consumer marketplace. Households buy fresh produce directly from 500+ partner farms at fair, transparent prices — no middlemen, no subscriptions, nationwide delivery.
 >
-> ⚠️ Placeholder domain: `https://farmconnect.example.com` — replace with the production domain before launch.
 
 ## What is Farmers Market?
 
@@ -13,11 +12,11 @@
 
 ## Key pages
 
-- [Home](https://farmconnect.example.com/): value proposition, how it works, weekly inventory, delivery coverage, testimonials.
-- [About](https://farmconnect.example.com/about): mission, vision, stats, core values.
-- [Contact](https://farmconnect.example.com/contact): support emails, phone, physical depot addresses and the contact form.
-- [Terms of Service](https://farmconnect.example.com/terms): user accounts, vendor guidelines, wallets & fees, disputes, liability.
-- [Privacy Policy](https://farmconnect.example.com/privacy): data collection, usage, NDPR compliance.
+- [Home](https://farmersmarketltd.com/): value proposition, how it works, weekly inventory, delivery coverage, testimonials.
+- [About](https://farmersmarketltd.com/about): mission, vision, stats, core values.
+- [Contact](https://farmersmarketltd.com/contact): support emails, phone, physical depot addresses and the contact form.
+- [Terms of Service](https://farmersmarketltd.com/terms): user accounts, vendor guidelines, wallets & fees, disputes, liability.
+- [Privacy Policy](https://farmersmarketltd.com/privacy): data collection, usage, NDPR compliance.
 
 ## Product catalog (public API)
 

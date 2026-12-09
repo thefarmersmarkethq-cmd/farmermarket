@@ -32,8 +32,10 @@ const OtpVerification = () => {
   const inputRef5 = useRef(null);
   const inputRefs = [inputRef0, inputRef1, inputRef2, inputRef3, inputRef4, inputRef5];
 
-  const email = location.state?.email || '';
-  const role = location.state?.role || 'buyer';
+  const emailLink = new URLSearchParams(location.search);
+  const email = location.state?.email || emailLink.get('email') || '';
+  const role = location.state?.role || emailLink.get('role') || 'customer';
+  const openedFromEmail = !location.state?.email && Boolean(emailLink.get('email'));
   const registrationMessage = location.state?.message || '';
   const isRider = ['rider', 'driver', 'courier'].includes(role);
   const signupRoute = isRider ? '/rider-signup' : role === 'logist' ? '/logist-signup' : ['vendor', 'farmer'].includes(role) ? '/farmer/signup' : '/signup';
@@ -48,18 +50,21 @@ const OtpVerification = () => {
       if (isResend) {
         showToast('New verification code sent to your email.', 'success');
       }
+      return true;
     } catch (err) {
       const detail = err.detail || err.response?.data?.detail || err.message || 'Unable to send a verification code. Please try Resend Code.';
       setError(typeof detail === 'string' ? detail : 'Unable to send a verification code. Please try again.');
+      return false;
     }
   };
 
   useEffect(() => {
     inputRefs[0].current?.focus();
-    if (email) {
+    // An email link carries an existing challenge. Opening it must not rotate the code.
+    if (email && !openedFromEmail) {
       requestOtp(false);
     }
-  }, [email]);
+  }, [email, openedFromEmail]);
 
   const handleChange = (index, value) => {
     if (isNaN(Number(value))) return;
@@ -127,13 +132,16 @@ const OtpVerification = () => {
 
     setIsVerifying(true);
     try {
-      await api.auth.verifyOtp({ email, otp_code: code });
+      const verified = await api.auth.verifyOtp({ email, otp_code: code });
 
-      const isLogist = role === 'logist';
-      const isVendor = role === 'vendor' || role === 'farmer';
+      // Prefer the database role returned after verification over URL/UI hints.
+      const verifiedRole = verified?.role || role;
+      const verifiedRider = ['rider', 'driver', 'courier'].includes(verifiedRole);
+      const isLogist = verifiedRole === 'logist';
+      const isVendor = verifiedRole === 'vendor' || verifiedRole === 'farmer';
       
-      const targetRoute = isRider ? '/rider-login' : isLogist ? '/logist-login' : isVendor ? '/farmer/login' : '/login';
-      const successMessage = isRider
+      const targetRoute = verifiedRider ? '/rider-login' : isLogist ? '/logist-login' : isVendor ? '/farmer/login' : verifiedRole === 'admin' ? '/admin-login' : '/login';
+      const successMessage = verifiedRider
         ? 'Rider email verified! Sign in to your rider portal to continue.'
         : isLogist
         ? 'Dispatch account verified! You can now log in.'
@@ -159,10 +167,12 @@ const OtpVerification = () => {
 
     setIsResending(true);
     try {
-      await requestOtp(true);
-      setOtp(['', '', '', '', '', '']);
-      setError('');
-      inputRefs[0].current?.focus();
+      const sent = await requestOtp(true);
+      if (sent) {
+        setOtp(['', '', '', '', '', '']);
+        setError('');
+        inputRefs[0].current?.focus();
+      }
     } finally {
       setIsResending(false);
     }

@@ -52,7 +52,7 @@ const AdminSettingsTab = ({
     <div className="mb-8 flex justify-between items-end">
       <div>
         <h2 className="font-display font-bold text-2xl text-on-surface tracking-tight">System Settings</h2>
-        <p className="font-body text-sm text-on-surface-variant mt-1 font-medium">Global configurations for the Farm Connect platform.</p>
+        <p className="font-body text-sm text-on-surface-variant mt-1 font-medium">Global configurations for the Farmers Market platform.</p>
       </div>
       <Button
         variant="primary"

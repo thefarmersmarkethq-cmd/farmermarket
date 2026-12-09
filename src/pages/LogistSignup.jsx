@@ -57,8 +57,8 @@ const LogistSignup = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-6 relative overflow-hidden">
       {/* Background decoration */}
       <div className="absolute top-[-20%] right-[-10%] w-[600px] h-[6000px] bg-secondary-container/5 rounded-full blur-3xl pointer-events-none rotate-45"></div>
-      
-      <motion.div 
+
+      <motion.div
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.5 }}
@@ -77,49 +77,49 @@ const LogistSignup = () => {
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
               <label className="font-body font-bold text-sm text-on-surface">First Name</label>
-              <input 
-                type="text" 
-                required 
-                placeholder="Manager First Name" 
+              <input
+                type="text"
+                required
+                placeholder="Manager First Name"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50" 
+                className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50"
               />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="font-body font-bold text-sm text-on-surface">Last Name</label>
-              <input 
-                type="text" 
-                required 
-                placeholder="Manager Last Name" 
+              <input
+                type="text"
+                required
+                placeholder="Manager Last Name"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50" 
+                className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50"
               />
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label className="font-body font-bold text-sm text-on-surface">Dispatch Email</label>
-            <input 
-              type="email" 
-              required 
-              placeholder="dispatch@farmconnect.ng" 
+            <input
+              type="email"
+              required
+              placeholder="dispatch@farmersmarketltd.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50" 
+              className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label className="font-body font-bold text-sm text-on-surface">Password</label>
-            <input 
-              type="password" 
-              required 
-              placeholder="Create a strong password" 
+            <input
+              type="password"
+              required
+              placeholder="Create a strong password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50" 
+              className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50"
             />
           </div>
 

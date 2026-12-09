@@ -26,7 +26,7 @@ const LogistProfileTab = ({ hubs = [], profile: initialProfile }) => {
   const [profile, setProfile] = useState(
     initialProfile || {
       name: 'Dispatch Lead',
-      email: 'dispatch@farmconnect.ng',
+      email: 'dispatch@farmersmarketltd.com',
       phone: '+234 801 000 0000',
       hub_id: hubs[0]?.id || '',
       vehicle: 'Van',

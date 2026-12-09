@@ -196,7 +196,7 @@ const LogistResetPassword = () => {
                     id="reset-email"
                     type="email"
                     required
-                    placeholder="dispatch@farmconnect.ng"
+                    placeholder="dispatch@farmersmarketltd.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full px-5 py-3.5 rounded-xl border border-outline-variant bg-white font-body text-sm font-semibold outline-none focus:ring-2 focus:ring-secondary-container/20 transition-all placeholder:text-on-surface-variant/50"

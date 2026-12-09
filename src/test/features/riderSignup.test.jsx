@@ -125,3 +125,42 @@ it('shows initial OTP delivery errors instead of leaving the rider waiting silen
   render(<MemoryRouter initialEntries={[{ pathname:'/otp-verification', state:{ email:'ada@example.com', role:'rider' } }]}><OtpVerification /></MemoryRouter>);
   expect(await screen.findByText('Unable to send verification email. Please try again later.')).toBeInTheDocument();
 });
+
+
+it('opens an emailed OTP without sending a replacement and uses the verified database role', async () => {
+  api.auth.verifyOtp.mockResolvedValue({ verified:true, role:'vendor' });
+  render(<MemoryRouter initialEntries={['/otp-verification?email=farmer%2Btest%40example.com&role=admin']}><Routes>
+    <Route path="/otp-verification" element={<OtpVerification />} />
+    <Route path="/farmer/login" element={<Destination />} />
+  </Routes></MemoryRouter>);
+  expect(screen.getByText('farmer+test@example.com')).toBeInTheDocument();
+  expect(api.auth.sendOtp).not.toHaveBeenCalled();
+  for (const [index, field] of screen.getAllByRole('textbox').entries()) fireEvent.change(field, { target:{ value:String(index + 1) } });
+  fireEvent.click(screen.getByRole('button', { name:'Verify & Continue' }));
+  expect(await screen.findByTestId('destination')).toHaveTextContent('/farmer/login');
+  expect(api.auth.verifyOtp).toHaveBeenCalledWith({ email:'farmer+test@example.com', otp_code:'123456' });
+});
+
+it.each([
+  ['customer', '/login'], ['vendor', '/farmer/login'], ['admin', '/admin-login'],
+  ['logist', '/logist-login'], ['rider', '/rider-login'], ['courier', '/rider-login'],
+])('routes verified %s accounts to their own portal', async (role, loginPath) => {
+  api.auth.verifyOtp.mockResolvedValue({ verified:true, role });
+  render(<MemoryRouter initialEntries={['/otp-verification?email=user%40example.com&role=customer']}><Routes>
+    <Route path="/otp-verification" element={<OtpVerification />} />
+    <Route path={loginPath} element={<Destination />} />
+  </Routes></MemoryRouter>);
+  for (const [index, field] of screen.getAllByRole('textbox').entries()) fireEvent.change(field, { target:{ value:String(index + 1) } });
+  fireEvent.click(screen.getByRole('button', { name:'Verify & Continue' }));
+  expect(await screen.findByTestId('destination')).toHaveTextContent(loginPath);
+});
+
+it('keeps resend failures visible and preserves the entered code', async () => {
+  api.auth.sendOtp.mockRejectedValue({ detail:'Email service unavailable. Try again later.' });
+  render(<MemoryRouter initialEntries={['/otp-verification?email=user%40example.com&role=customer']}><OtpVerification /></MemoryRouter>);
+  const fields = screen.getAllByRole('textbox');
+  fireEvent.change(fields[0], { target:{ value:'1' } });
+  fireEvent.click(screen.getByRole('button', { name:'Resend Code' }));
+  expect(await screen.findByText('Email service unavailable. Try again later.')).toBeInTheDocument();
+  expect(fields[0]).toHaveValue('1');
+});
