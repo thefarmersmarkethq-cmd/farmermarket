@@ -5,7 +5,11 @@ import config from '../../../vite.config.js';
 
 it('forwards frontend API paths before the SPA fallback on Vercel', () => {
   const deployment = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
-  expect(deployment.rewrites[0]).toEqual({ source: '/api/:path*', destination: 'https://fmlbackend.onrender.com/:path*' });
+  expect(deployment.rewrites.slice(0, 2)).toEqual([
+    { source: '/api/:path*/', destination: 'https://fmlbackend.onrender.com/:path*/' },
+    { source: '/api/:path*', destination: 'https://fmlbackend.onrender.com/:path*' },
+  ]);
+  expect(deployment.rewrites[2]).toEqual({ source: '/(.*)', destination: '/' });
   expect(deployment.headers.find((rule) => rule.source === '/api/:path*').headers).toContainEqual({ key: 'Cache-Control', value: 'private, no-store' });
 });
 it('uses the same backend proxy locally and preserves query parameters', () => {
